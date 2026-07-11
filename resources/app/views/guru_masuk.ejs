@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masuk Guru — <%= schoolName %></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: linear-gradient(-45deg, #0f172a, #1e1b4b, #0f172a, #1e293b);
+  background-size: 400% 400%;
+  animation: gradShift 18s ease infinite;
+  padding: 20px;
+}
+@keyframes gradShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.brand-top {
+  text-align: center; margin-bottom: 32px;
+  color: #fff; animation: fadeIn 0.6s ease;
+}
+.brand-top h1 { font-size: 1.7rem; font-weight: 800; }
+.brand-top h1 span { color: #38bdf8; }
+.brand-top .school-nama { color: #94a3b8; font-size: 0.88rem; margin-top: 4px; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-12px); } }
+.card {
+  background: #fff; border-radius: 20px; padding: 28px 32px;
+  width: 100%; max-width: 420px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) 0.1s both;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(20px); } }
+.card h2 { font-size: 1.1rem; margin-bottom: 4px; color: #0f172a; }
+.card p.subtitle { font-size: 0.82rem; color: #64748b; margin-bottom: 18px; }
+.guru-list { display: flex; flex-direction: column; gap: 8px; }
+.guru-btn {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 14px 16px;
+  border: 1.5px solid #e2e8f0; border-radius: 12px;
+  background: #fff; cursor: pointer;
+  font-family: inherit; font-size: 0.9rem; font-weight: 600;
+  color: #1e293b; text-align: left;
+  transition: all 0.2s;
+}
+.guru-btn:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16,185,129,0.15);
+}
+.guru-btn .icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 1.1rem; flex-shrink: 0;
+}
+.guru-btn .info { flex: 1; }
+.guru-btn .info .role-label { font-size: 0.68rem; color: #94a3b8; font-weight: 500; }
+.error-msg {
+  background: #fee2e2; color: #991b1b; padding: 10px 14px;
+  border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px; display: none;
+}
+.spinner {
+  width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin 0.6s linear infinite; display: none;
+}
+.spinner.show { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.text-center { text-align: center; }
+.form-footer { text-align: center; margin-top: 18px; font-size: 0.82rem; color: #94a3b8; }
+.form-footer a { color: #38bdf8; text-decoration: none; font-weight: 600; cursor: pointer; }
+.form-footer a:hover { text-decoration: underline; }
+.bg-blobs {
+  position: fixed; inset: 0; z-index: -1;
+  overflow: hidden; pointer-events: none;
+}
+.blob {
+  position: absolute; border-radius: 50%;
+  filter: blur(40px); opacity: 0.25;
+  animation: floatBlob 12s ease-in-out infinite;
+}
+.blob:nth-child(1) { width: 500px; height: 500px; background: #38bdf8; top: -10%; left: -5%; animation-delay: 0s; }
+.blob:nth-child(2) { width: 450px; height: 450px; background: #a78bfa; top: 50%; right: -5%; animation-delay: -3s; }
+.blob:nth-child(3) { width: 400px; height: 400px; background: #f472b6; bottom: -5%; left: -5%; animation-delay: -6s; }
+.blob:nth-child(4) { width: 550px; height: 550px; background: #60a5fa; top: 30%; left: 30%; animation-delay: -9s; opacity: 0.18; }
+.blob:nth-child(5) { width: 350px; height: 350px; background: #818cf8; bottom: 10%; right: 10%; animation-delay: -4s; }
+@keyframes floatBlob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(80px, -50px) scale(1.1); }
+  50% { transform: translate(-60px, 80px) scale(0.9); }
+  75% { transform: translate(50px, 40px) scale(1.06); }
+}
+</style>
+</head>
+<body>
+<div class="bg-blobs">
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+</div>
+  <div class="brand-top">
+    <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#38bdf8,#2563eb);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.4rem;font-weight:800;color:#fff;box-shadow:0 4px 16px rgba(56,189,248,0.3)">PR</div>
+    <h1>Planning <span>Rapor</span></h1>
+    <p class="school-nama"><%= schoolName %></p>
+  </div>
+
+  <div class="card">
+    <h2>Masuk sebagai Guru</h2>
+    <p class="subtitle">Pilih nama Anda untuk masuk ke aplikasi</p>
+    <div id="errorMsg" class="error-msg"></div>
+
+    <div class="guru-list" id="guruList">
+      <% gurus.forEach(function(g) { %>
+        <button class="guru-btn" onclick="loginGuru('<%= g.id %>', this)">
+          <div class="icon"><i class="bx bxs-user"></i></div>
+          <div class="info">
+            <div><%= g.display_name %></div>
+            <div class="role-label">Guru Kelas</div>
+          </div>
+          <i class="bx bx-chevron-right" style="color:#94a3b8;font-size:1.2rem"></i>
+        </button>
+      <% }); %>
+      <% if (gurus.length === 0) { %>
+        <div class="text-center" style="padding:20px;color:#94a3b8">
+          <i class="bx bxs-chalkboard" style="font-size:2rem;display:block;margin-bottom:8px"></i>
+          Belum ada akun guru aktif. Hubungi operator sekolah.
+        </div>
+      <% } %>
+    </div>
+
+    <div class="form-footer">
+      Kembali ke <a href="/">halaman utama</a>
+    </div>
+  </div>
+
+<script>
+var GURU_KEY = <%- JSON.stringify(key) %>;
+async function loginGuru(userId, btn) {
+  var errEl = document.getElementById('errorMsg');
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  btn.innerHTML = '<div style="display:flex;align-items:center;gap:8px;width:100%;justify-content:center"><span class="spinner show"></span> Masuk...</div>';
+  try {
+    var res = await fetch('/api/guru-login-by-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: GURU_KEY, userId: userId })
+    });
+    var text = await res.text();
+    var data;
+    try { data = JSON.parse(text); } catch(e) { data = { error: 'Respons server tidak valid' }; }
+    if (res.ok) window.location.href = '/';
+    else { errEl.textContent = data.error || 'Gagal masuk'; errEl.style.display = 'block'; }
+  } catch(e) {
+    errEl.textContent = 'Tidak bisa terhubung ke server. Coba refresh halaman.';
+    errEl.style.display = 'block';
+  }
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>

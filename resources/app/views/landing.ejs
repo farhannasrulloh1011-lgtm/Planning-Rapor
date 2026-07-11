@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planning Rapor 26/27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: linear-gradient(-45deg, #0f172a, #1e1b4b, #0f172a, #1e293b);
+  background-size: 400% 400%;
+  animation: gradShift 18s ease infinite;
+  padding: 20px;
+}
+@keyframes gradShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.brand-top {
+  text-align: center; margin-bottom: 32px;
+  color: #fff; animation: fadeIn 0.6s ease;
+}
+.brand-top h1 { font-size: 1.7rem; font-weight: 800; }
+.brand-top h1 span { color: #38bdf8; }
+.brand-top p { color: #94a3b8; font-size: 0.88rem; margin-top: 4px; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-12px); } }
+.role-grid {
+  display: flex; gap: 16px; flex-wrap: wrap;
+  justify-content: center; max-width: 700px;
+  animation: cardIn 0.5s cubic-bezier(0.16,1,0.3,1) 0.1s both;
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(20px); } }
+.role-card {
+  background: #fff; border-radius: 16px; padding: 28px 24px;
+  width: 200px; text-align: center; cursor: pointer;
+  transition: all 0.25s ease; box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+  border: 2px solid transparent;
+}
+.role-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.25); }
+.role-card.kepsek:hover { border-color: #8b5cf6; }
+.role-card.operator:hover { border-color: #38bdf8; }
+.role-card.guru:hover { border-color: #10b981; }
+.role-card .icon { font-size: 2.5rem; margin-bottom: 8px; }
+.role-card h3 { font-size: 1rem; font-weight: 700; color: #0f172a; }
+.role-card p { font-size: 0.78rem; color: #64748b; margin-top: 4px; }
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(15,23,42,0.6); backdrop-filter: blur(4px);
+  align-items: center; justify-content: center; z-index: 1000;
+  padding: 20px;
+}
+.modal-overlay.show { display: flex; }
+.modal-card {
+  background: #fff; border-radius: 20px; padding: 36px;
+  width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: modalIn 0.3s cubic-bezier(0.16,1,0.3,1);
+  position: relative;
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.93) translateY(10px); } }
+.modal-card h2 { font-size: 1.2rem; margin-bottom: 4px; }
+.modal-card h2 span { color: #38bdf8; }
+.modal-card .subtitle { font-size: 0.82rem; color: #64748b; margin-bottom: 20px; }
+.modal-close {
+  position: absolute; top: 12px; right: 16px; background: none; border: none;
+  font-size: 1.5rem; cursor: pointer; color: #94a3b8;
+}
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.3px; }
+.form-group input, .form-group select {
+  width: 100%; padding: 10px 13px; border: 1.5px solid #e2e8f0;
+  border-radius: 10px; font-size: 0.9rem; outline: none;
+  transition: all 0.2s; font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+.btn {
+  width: 100%; padding: 12px; border: none; border-radius: 10px;
+  font-size: 0.92rem; font-weight: 700; cursor: pointer; font-family: inherit;
+  transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-primary:hover { background: #1d4ed8; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.error-msg { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px; display: none; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; display: none; }
+.spinner.show { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.text-center { text-align: center; }
+.form-footer { text-align: center; margin-top: 14px; font-size: 0.82rem; color: #64748b; }
+.form-footer a { color: #38bdf8; cursor: pointer; text-decoration: none; font-weight: 600; }
+.form-footer a:hover { text-decoration: underline; }
+.bg-blobs {
+  position: fixed; inset: 0; z-index: -1;
+  overflow: hidden; pointer-events: none;
+}
+.blob {
+  position: absolute; border-radius: 50%;
+  filter: blur(40px); opacity: 0.25;
+  animation: floatBlob 12s ease-in-out infinite;
+}
+.blob:nth-child(1) { width: 500px; height: 500px; background: #38bdf8; top: -10%; left: -5%; animation-delay: 0s; }
+.blob:nth-child(2) { width: 450px; height: 450px; background: #a78bfa; top: 50%; right: -5%; animation-delay: -3s; }
+.blob:nth-child(3) { width: 400px; height: 400px; background: #f472b6; bottom: -5%; left: -5%; animation-delay: -6s; }
+.blob:nth-child(4) { width: 550px; height: 550px; background: #60a5fa; top: 30%; left: 30%; animation-delay: -9s; opacity: 0.18; }
+.blob:nth-child(5) { width: 350px; height: 350px; background: #818cf8; bottom: 10%; right: 10%; animation-delay: -4s; }
+@keyframes floatBlob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(80px, -50px) scale(1.1); }
+  50% { transform: translate(-60px, 80px) scale(0.9); }
+  75% { transform: translate(50px, 40px) scale(1.06); }
+}
+</style>
+</head>
+<body class="landing">
+<div class="bg-blobs">
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+</div>
+  <div class="brand-top">
+    <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#38bdf8,#2563eb);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.4rem;font-weight:800;color:#fff;box-shadow:0 4px 16px rgba(56,189,248,0.3)">PR</div>
+    <h1>Planning <span>Rapor</span></h1>
+    <p>Aplikasi Manajemen Nilai & Monitoring Kinerja Guru — 26/27</p>
+  </div>
+
+  <div class="role-grid">
+    <div class="role-card kepsek" onclick="openRoleModal('kepsek')">
+      <div class="icon"><i class="bx bxs-user-account" style="font-size:2.5rem;color:#8b5cf6"></i></div>
+      <h3>Kepala Sekolah</h3>
+      <p>Pantau kinerja guru & progres penilaian</p>
+    </div>
+    <div class="role-card operator" onclick="openRoleModal('operator')">
+      <div class="icon"><i class="bx bxs-cog" style="font-size:2.5rem;color:#2563eb"></i></div>
+      <h3>Operator</h3>
+      <p>Kelola data sekolah, siswa, guru & rapor</p>
+    </div>
+    <div class="role-card guru" onclick="openRoleModal('guru')">
+      <div class="icon"><i class="bx bxs-chalkboard" style="font-size:2.5rem;color:#10b981"></i></div>
+      <h3>Guru</h3>
+      <p>Input nilai & lihat progres pribadi</p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="loginModal">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+      <h2>Masuk sebagai <span id="modalRoleLabel">Operator</span></h2>
+      <p class="subtitle" id="modalRoleDesc">Kelola data sekolah, siswa, guru & rapor</p>
+      <div id="errorMsg" class="error-msg"></div>
+
+      <form id="loginForm" onsubmit="return doLogin(event)" style="display:none">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="loginUsername" placeholder="Masukkan username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="Masukkan password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" id="loginBtn">
+          <span id="loginBtnText">Masuk</span>
+          <span class="spinner" id="loginSpinner"></span>
+        </button>
+        <div class="form-footer">
+          Belum punya akun? <a onclick="closeModal();location.href='/register'">Daftar</a>
+        </div>
+      </form>
+
+      <form id="guruForm" onsubmit="return doGuruLogin(event)" style="display:none">
+        <div class="form-group">
+          <label>Pilih Nama Guru</label>
+          <select id="guruSelect" required>
+            <option value="">-- Pilih Guru --</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" id="guruBtn">
+          <span id="guruBtnText">Masuk</span>
+          <span class="spinner" id="guruSpinner"></span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+<script>
+var selectedRole = '';
+
+function openRoleModal(role) {
+  selectedRole = role;
+  var labels = { kepsek: 'Kepala Sekolah', operator: 'Operator', guru: 'Guru' };
+  var descs = {
+    kepsek: 'Pantau kinerja guru & progres penilaian',
+    operator: 'Kelola data sekolah, siswa, guru & rapor',
+    guru: 'Input nilai & lihat progres pribadi'
+  };
+  document.getElementById('modalRoleLabel').textContent = labels[role];
+  document.getElementById('modalRoleDesc').textContent = descs[role];
+  document.getElementById('errorMsg').style.display = 'none';
+  document.getElementById('loginForm').style.display = role === 'guru' ? 'none' : 'block';
+  document.getElementById('guruForm').style.display = role === 'guru' ? 'block' : 'none';
+  if (role === 'guru') loadGuruList();
+  document.getElementById('loginModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('loginModal').classList.remove('show');
+}
+
+function showError(msg) {
+  var el = document.getElementById('errorMsg');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function setLoading(form, loading) {
+  var btnText = document.getElementById(form + 'BtnText');
+  var spinner = document.getElementById(form + 'Spinner');
+  var btn = document.getElementById(form + 'Btn');
+  if (loading) {
+    btn.disabled = true;
+    if (btnText) btnText.style.opacity = '0';
+    if (spinner) spinner.classList.add('show');
+  } else {
+    btn.disabled = false;
+    if (btnText) btnText.style.opacity = '1';
+    if (spinner) spinner.classList.remove('show');
+  }
+}
+
+async function loadGuruList() {
+  try {
+    var res = await fetch('/api/guru-login-list');
+    var list = await res.json();
+    var sel = document.getElementById('guruSelect');
+    sel.innerHTML = '<option value="">-- Pilih Guru --</option>' +
+      list.map(function(g) { return '<option value="' + g.id + '">' + g.nama + '</option>'; }).join('');
+  } catch(e) {
+    document.getElementById('guruSelect').innerHTML = '<option value="">Gagal memuat data</option>';
+  }
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  setLoading('login', true);
+  try {
+    var res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('loginUsername').value.trim(),
+        password: document.getElementById('loginPassword').value,
+        role: selectedRole
+      })
+    });
+    var data = await res.json();
+    if (res.ok) window.location.href = '/';
+    else showError(data.error || 'Login gagal');
+  } catch(err) { showError('Tidak bisa terhubung ke server'); }
+  setLoading('login', false);
+  return false;
+}
+
+async function doGuruLogin(e) {
+  e.preventDefault();
+  setLoading('guru', true);
+  try {
+    var userId = document.getElementById('guruSelect').value;
+    if (!userId) { showError('Pilih guru terlebih dahulu'); setLoading('guru', false); return false; }
+    var res = await fetch('/api/login/guru', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: userId })
+    });
+    var data = await res.json();
+    if (res.ok) window.location.href = '/';
+    else showError(data.error || 'Login gagal');
+  } catch(err) { showError('Tidak bisa terhubung ke server'); }
+  setLoading('guru', false);
+  return false;
+}
+
+document.getElementById('loginModal').addEventListener('click', function(e) {
+  if (e.target === e.currentTarget) closeModal();
+});
+</script>
+</body>
+</html>

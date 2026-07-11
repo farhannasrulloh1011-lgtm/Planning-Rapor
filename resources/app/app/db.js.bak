@@ -1,0 +1,778 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+let db = null;
+let DB_PATH = null;
+let SQL = null;
+
+// ============================
+// Core DB Helpers
+// ============================
+
+function dbRun(sql, params) {
+  if (params && params.length) db.run(sql, params);
+  else db.run(sql);
+}
+
+function dbGet(sql, params) {
+  const stmt = db.prepare(sql);
+  if (params) stmt.bind(params);
+  const has = stmt.step();
+  const row = has ? stmt.getAsObject() : undefined;
+  stmt.free();
+  return row;
+}
+
+function dbAll(sql, params) {
+  const stmt = db.prepare(sql);
+  if (params) stmt.bind(params);
+  const rows = [];
+  while (stmt.step()) rows.push(stmt.getAsObject());
+  stmt.free();
+  return rows;
+}
+
+function persistDb() {
+  if (!db || !DB_PATH) return;
+  const data = db.export();
+  const tmp = DB_PATH + '.tmp';
+  fs.writeFileSync(tmp, Buffer.from(data));
+  fs.renameSync(tmp, DB_PATH);
+}
+
+function genId() {
+  return crypto.randomUUID().slice(0, 12);
+}
+
+// ============================
+// Schema: Original Tables
+// ============================
+
+function createOriginalTables() {
+  db.run('PRAGMA journal_mode = WAL');
+  db.run('PRAGMA foreign_keys = ON');
+
+  db.run(`CREATE TABLE IF NOT EXISTS schools (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    address TEXT DEFAULT '',
+    kepala_sekolah TEXT DEFAULT '',
+    login_key TEXT DEFAULT '',
+    app_data TEXT DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id),
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT,
+    display_name TEXT DEFAULT '',
+    role TEXT DEFAULT 'operator',
+    guru_access TEXT DEFAULT '{}',
+    last_login TEXT,
+    last_activity TEXT,
+    is_active INTEGER DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  db.run('CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS deadlines (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id),
+    semester TEXT DEFAULT '',
+    tahun_ajaran TEXT DEFAULT '',
+    jenis TEXT NOT NULL,
+    mapel_id TEXT DEFAULT '',
+    kelas TEXT DEFAULT '',
+    tenggat TEXT NOT NULL,
+    created_by TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS activity_log (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id),
+    user_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+
+  db.run('CREATE INDEX IF NOT EXISTS idx_deadlines_school ON deadlines(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_activity_school ON activity_log(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_activity_user ON activity_log(user_id)');
+}
+
+// ============================
+// Schema: Normalized Tables
+// ============================
+
+function createNormalizedTables() {
+  db.run(`CREATE TABLE IF NOT EXISTS students (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    nama TEXT NOT NULL DEFAULT '',
+    nis TEXT DEFAULT '',
+    nisn TEXT DEFAULT '',
+    kelas TEXT DEFAULT '',
+    jk TEXT DEFAULT '',
+    tempat_lahir TEXT DEFAULT '',
+    tgl_lahir TEXT DEFAULT '',
+    agama TEXT DEFAULT '',
+    alamat TEXT DEFAULT '',
+    ayah TEXT DEFAULT '',
+    ibu TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_students_school ON students(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_students_kelas ON students(school_id, kelas)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS teachers (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    nama TEXT NOT NULL DEFAULT '',
+    nip TEXT DEFAULT '',
+    kelas TEXT DEFAULT '',
+    jumlah_siswa INTEGER DEFAULT 0,
+    wali_kelas INTEGER DEFAULT 0,
+    jenis TEXT DEFAULT 'wali_kelas',
+    mapel_id TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_teachers_school ON teachers(school_id)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS subjects (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    nama TEXT NOT NULL DEFAULT '',
+    kkm INTEGER DEFAULT 70,
+    kelompok TEXT DEFAULT 'A',
+    guru_id TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_subjects_school ON subjects(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_subjects_guru ON subjects(school_id, guru_id)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS grades (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    siswa_id TEXT NOT NULL,
+    mapel_id TEXT NOT NULL,
+    jenis TEXT NOT NULL,
+    guru_id TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(school_id, siswa_id, mapel_id, jenis)
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_grades_school ON grades(school_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_grades_siswa ON grades(school_id, siswa_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_grades_mapel ON grades(school_id, mapel_id)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_grades_guru ON grades(school_id, guru_id)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS grade_entries (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    grade_id TEXT NOT NULL,
+    idx INTEGER NOT NULL DEFAULT 0,
+    nilai REAL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_grade_entries_grade ON grade_entries(grade_id)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS grade_entries_backup (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    grade_id TEXT NOT NULL,
+    idx INTEGER NOT NULL DEFAULT 0,
+    nilai REAL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_grade_entries_bak_grade ON grade_entries_backup(grade_id)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS extracurriculars (
+    id TEXT PRIMARY KEY,
+    school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+    nama TEXT NOT NULL DEFAULT '',
+    nilai TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_extracurriculars_school ON extracurriculars(school_id)');
+}
+
+// ============================
+// Schema: Migration Flag
+// ============================
+
+function createMigrationTable() {
+  db.run(`CREATE TABLE IF NOT EXISTS _migration (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    migrated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )`);
+}
+
+function isNormalized() {
+  const row = dbGet("SELECT value FROM _migration WHERE key = 'normalized'");
+  return row && row.value === 'true';
+}
+
+function markNormalized() {
+  dbRun("INSERT OR REPLACE INTO _migration (key, value, migrated_at) VALUES ('normalized', 'true', ?)",
+    [new Date().toISOString()]);
+}
+
+// ============================
+// Migration: JSON → Normalized Tables
+// ============================
+
+function migrateToNormalized() {
+  if (isNormalized()) return;
+
+  const schools = dbAll('SELECT id, app_data FROM schools');
+  schools.forEach(function(school) {
+    const data = ensureAppData(school.app_data);
+    if (!data) return;
+    const sid = school.id;
+
+    // Migrate students
+    (data.siswa || []).forEach(function(s) {
+      dbRun('INSERT OR IGNORE INTO students (id, school_id, nama, nis, nisn, kelas, jk, tempat_lahir, tgl_lahir, agama, alamat, ayah, ibu) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [s.id, sid, s.nama || '', s.nis || '', s.nisn || '', s.kelas || '', s.jk || '', s.tempatLahir || '', s.tglLahir || '', s.agama || '', s.alamat || '', s.ayah || '', s.ibu || '']);
+    });
+
+    // Migrate teachers
+    (data.guru || []).forEach(function(g) {
+      dbRun('INSERT OR IGNORE INTO teachers (id, school_id, nama, nip, kelas, jumlah_siswa, wali_kelas, jenis, mapel_id) VALUES (?,?,?,?,?,?,?,?,?)',
+        [g.id, sid, g.nama || '', g.nip || '', g.kelas || '', g.jumlahSiswa || 0, g.waliKelas ? 1 : 0, g.jenis || 'wali_kelas', g.mapelId || '']);
+    });
+
+    // Migrate subjects
+    (data.mapel || []).forEach(function(m) {
+      dbRun('INSERT OR IGNORE INTO subjects (id, school_id, nama, kkm, kelompok, guru_id) VALUES (?,?,?,?,?,?)',
+        [m.id, sid, m.nama || '', m.kkm || 70, m.kelompok || 'A', m.guruId || '']);
+    });
+
+    // Migrate grades
+    ['harian', 'pts', 'pas'].forEach(function(jenis) {
+      const nilaiMap = (data.nilai && data.nilai[jenis]) || {};
+      Object.keys(nilaiMap).forEach(function(key) {
+        const entry = nilaiMap[key];
+        const parts = key.split('_');
+        const siswaId = parts[0];
+        const mapelId = parts.slice(1).join('_');
+        const gradeId = genId();
+
+        dbRun('INSERT OR IGNORE INTO grades (id, school_id, siswa_id, mapel_id, jenis, guru_id) VALUES (?,?,?,?,?,?)',
+          [gradeId, sid, siswaId, mapelId, jenis, entry.guruId || '']);
+
+        // Migrate grade values
+        (entry.nilai || []).forEach(function(v, idx) {
+          dbRun('INSERT INTO grade_entries (id, school_id, grade_id, idx, nilai) VALUES (?,?,?,?,?)',
+            [genId(), sid, gradeId, idx, v]);
+        });
+
+        // Migrate backup values (remedial)
+        if (entry.nilai_asli && entry.nilai_asli.length) {
+          entry.nilai_asli.forEach(function(v, idx) {
+            dbRun('INSERT INTO grade_entries_backup (id, school_id, grade_id, idx, nilai) VALUES (?,?,?,?,?)',
+              [genId(), sid, gradeId, idx, v]);
+          });
+        }
+      });
+    });
+
+    // Migrate extracurriculars
+    (data.ekstrakurikuler || []).forEach(function(e) {
+      dbRun('INSERT OR IGNORE INTO extracurriculars (id, school_id, nama, nilai) VALUES (?,?,?,?)',
+        [genId(), sid, e.nama || '', e.nilai || '']);
+    });
+  });
+
+  markNormalized();
+  persistDb();
+}
+
+// ============================
+// Reconstruct JSON from Normalized Tables
+// ============================
+
+function rebuildAppData(schoolId) {
+  const students = dbAll('SELECT * FROM students WHERE school_id = ? ORDER BY kelas, nama', [schoolId]);
+  const teachers = dbAll('SELECT * FROM teachers WHERE school_id = ? ORDER BY nama', [schoolId]);
+  const subjects = dbAll('SELECT * FROM subjects WHERE school_id = ? ORDER BY id', [schoolId]);
+  const grades = dbAll('SELECT * FROM grades WHERE school_id = ?', [schoolId]);
+  const gradeEntries = dbAll('SELECT ge.* FROM grade_entries ge JOIN grades g ON ge.grade_id = g.id WHERE g.school_id = ?', [schoolId]);
+  const gradeBackups = dbAll('SELECT geb.* FROM grade_entries_backup geb JOIN grades g ON geb.grade_id = g.id WHERE g.school_id = ?', [schoolId]);
+  const ekskul = dbAll('SELECT * FROM extracurriculars WHERE school_id = ? ORDER BY nama', [schoolId]);
+
+  // Reconstruct nilai map
+  const nilai = { harian: {}, pts: {}, pas: {} };
+  grades.forEach(function(g) {
+    const key = g.siswa_id + '_' + g.mapel_id;
+    const entries = gradeEntries.filter(function(ge) { return ge.grade_id === g.id; });
+    const backups = gradeBackups.filter(function(geb) { return geb.grade_id === g.id; });
+
+    entries.sort(function(a, b) { return a.idx - b.idx; });
+    backups.sort(function(a, b) { return a.idx - b.idx; });
+
+    nilai[g.jenis][key] = {
+      nilai: entries.map(function(e) { return e.nilai; }),
+      nilai_asli: backups.length ? backups.map(function(e) { return e.nilai; }) : [],
+      guruId: g.guru_id || ''
+    };
+  });
+
+  return {
+    sekolah: {},
+    siswa: students.map(function(s) {
+      return {
+        id: s.id, nama: s.nama, nis: s.nis, nisn: s.nisn, kelas: s.kelas,
+        jk: s.jk, tempatLahir: s.tempat_lahir, tglLahir: s.tgl_lahir,
+        agama: s.agama, alamat: s.alamat, ayah: s.ayah, ibu: s.ibu
+      };
+    }),
+    guru: teachers.map(function(t) {
+      return {
+        id: t.id, nama: t.nama, nip: t.nip, kelas: t.kelas,
+        jumlahSiswa: t.jumlah_siswa, waliKelas: t.wali_kelas === 1,
+        jenis: t.jenis || 'wali_kelas', mapelId: t.mapel_id || ''
+      };
+    }),
+    mapel: subjects.map(function(m) {
+      return { id: m.id, nama: m.nama, kkm: m.kkm, kelompok: m.kelompok, guruId: m.guru_id };
+    }),
+    nilai: nilai,
+    ekstrakurikuler: ekskul.map(function(e) { return { nama: e.nama, nilai: e.nilai }; }),
+    tahun: '26/27'
+  };
+}
+
+// Get full school data (sekolah info + app data merged)
+function getSchoolData(schoolId) {
+  const school = dbGet('SELECT * FROM schools WHERE id = ?', [schoolId]);
+  if (!school) return null;
+
+  const appData = rebuildAppData(schoolId);
+  appData.sekolah = {
+    nama: school.name || '',
+    npsn: '',
+    alamat: school.address || '',
+    kepalaSekolah: school.kepala_sekolah || '',
+    nip: '',
+    operatorNama: '',
+    jabatan: 'operator',
+    operatorFoto: '',
+    logoSekolah: '',
+    bobotNilai: { harian: 50, pts: 30, pas: 20 },
+    gradeThreshold: { A: 86, B: 70, C: 60 }
+  };
+
+  // Merge extra sekolah fields from app_data if exists
+  const raw = ensureAppData(school.app_data);
+  if (raw && raw.sekolah) {
+    Object.keys(raw.sekolah).forEach(function(k) {
+      if (k !== 'bobotNilai' && k !== 'gradeThreshold') {
+        appData.sekolah[k] = raw.sekolah[k];
+      }
+    });
+    if (raw.sekolah.bobotNilai) appData.sekolah.bobotNilai = raw.sekolah.bobotNilai;
+    if (raw.sekolah.gradeThreshold) appData.sekolah.gradeThreshold = raw.sekolah.gradeThreshold;
+  }
+
+  if (raw && raw.tahun) appData.tahun = raw.tahun;
+  if (raw && raw.ambilKelas) appData.ambilKelas = raw.ambilKelas;
+
+  return appData;
+}
+
+// ============================
+// Students CRUD
+// ============================
+
+function getStudents(schoolId, filters) {
+  let sql = 'SELECT * FROM students WHERE school_id = ?';
+  const params = [schoolId];
+  if (filters && filters.kelas) {
+    sql += ' AND kelas = ?';
+    params.push(filters.kelas);
+  }
+  sql += ' ORDER BY kelas, nama';
+  return dbAll(sql, params);
+}
+
+function getStudentById(id) {
+  return dbGet('SELECT * FROM students WHERE id = ?', [id]);
+}
+
+function createStudent(schoolId, data) {
+  const id = genId();
+  dbRun('INSERT INTO students (id, school_id, nama, nis, nisn, kelas, jk, tempat_lahir, tgl_lahir, agama, alamat, ayah, ibu) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [id, schoolId, data.nama || '', data.nis || '', data.nisn || '', data.kelas || '', data.jk || '', data.tempatLahir || '', data.tglLahir || '', data.agama || '', data.alamat || '', data.ayah || '', data.ibu || '']);
+  return id;
+}
+
+function updateStudent(id, data) {
+  const sets = [];
+  const params = [];
+  const fields = { nama: 'nama', nis: 'nis', nisn: 'nisn', kelas: 'kelas', jk: 'jk', tempatLahir: 'tempat_lahir', tglLahir: 'tgl_lahir', agama: 'agama', alamat: 'alamat', ayah: 'ayah', ibu: 'ibu' };
+  Object.keys(fields).forEach(function(key) {
+    if (data[key] !== undefined) {
+      sets.push(fields[key] + ' = ?');
+      params.push(data[key]);
+    }
+  });
+  if (!sets.length) return;
+  sets.push('updated_at = ?');
+  params.push(new Date().toISOString());
+  params.push(id);
+  dbRun('UPDATE students SET ' + sets.join(', ') + ' WHERE id = ?', params);
+}
+
+function deleteStudent(id) {
+  dbRun('DELETE FROM grade_entries WHERE grade_id IN (SELECT id FROM grades WHERE siswa_id = ?)', [id]);
+  dbRun('DELETE FROM grade_entries_backup WHERE grade_id IN (SELECT id FROM grades WHERE siswa_id = ?)', [id]);
+  dbRun('DELETE FROM grades WHERE siswa_id = ?', [id]);
+  dbRun('DELETE FROM students WHERE id = ?', [id]);
+}
+
+function deleteAllStudents(schoolId) {
+  dbRun('DELETE FROM grade_entries WHERE school_id = ?', [schoolId]);
+  dbRun('DELETE FROM grade_entries_backup WHERE school_id = ?', [schoolId]);
+  dbRun('DELETE FROM grades WHERE school_id = ?', [schoolId]);
+  dbRun('DELETE FROM students WHERE school_id = ?', [schoolId]);
+}
+
+// ============================
+// Teachers CRUD
+// ============================
+
+function getTeachers(schoolId) {
+  return dbAll('SELECT * FROM teachers WHERE school_id = ? ORDER BY nama', [schoolId]);
+}
+
+function getTeacherById(id) {
+  return dbGet('SELECT * FROM teachers WHERE id = ?', [id]);
+}
+
+function createTeacher(schoolId, data) {
+  const id = genId();
+  dbRun('INSERT INTO teachers (id, school_id, nama, nip, kelas, jumlah_siswa, wali_kelas, jenis, mapel_id) VALUES (?,?,?,?,?,?,?,?,?)',
+    [id, schoolId, data.nama || '', data.nip || '', data.kelas || '', data.jumlahSiswa || 0, data.waliKelas ? 1 : 0, data.jenis || 'wali_kelas', data.mapelId || '']);
+  return id;
+}
+
+function updateTeacher(id, data) {
+  const sets = [];
+  const params = [];
+  if (data.nama !== undefined) { sets.push('nama = ?'); params.push(data.nama); }
+  if (data.nip !== undefined) { sets.push('nip = ?'); params.push(data.nip); }
+  if (data.kelas !== undefined) { sets.push('kelas = ?'); params.push(data.kelas); }
+  if (data.jumlahSiswa !== undefined) { sets.push('jumlah_siswa = ?'); params.push(data.jumlahSiswa); }
+  if (data.waliKelas !== undefined) { sets.push('wali_kelas = ?'); params.push(data.waliKelas ? 1 : 0); }
+  if (data.jenis !== undefined) { sets.push('jenis = ?'); params.push(data.jenis); }
+  if (data.mapelId !== undefined) { sets.push('mapel_id = ?'); params.push(data.mapelId); }
+  if (!sets.length) return;
+  sets.push('updated_at = ?');
+  params.push(new Date().toISOString());
+  params.push(id);
+  dbRun('UPDATE teachers SET ' + sets.join(', ') + ' WHERE id = ?', params);
+}
+
+function deleteTeacher(id) {
+  dbRun('DELETE FROM teachers WHERE id = ?', [id]);
+}
+
+// ============================
+// Subjects CRUD
+// ============================
+
+function getSubjects(schoolId) {
+  return dbAll('SELECT * FROM subjects WHERE school_id = ? ORDER BY id', [schoolId]);
+}
+
+function getSubjectById(id) {
+  return dbGet('SELECT * FROM subjects WHERE id = ?', [id]);
+}
+
+function createSubject(schoolId, data) {
+  const id = genId();
+  dbRun('INSERT INTO subjects (id, school_id, nama, kkm, kelompok, guru_id) VALUES (?,?,?,?,?,?)',
+    [id, schoolId, data.nama || '', data.kkm || 70, data.kelompok || 'A', data.guruId || '']);
+  return id;
+}
+
+function updateSubject(id, data) {
+  const sets = [];
+  const params = [];
+  if (data.nama !== undefined) { sets.push('nama = ?'); params.push(data.nama); }
+  if (data.kkm !== undefined) { sets.push('kkm = ?'); params.push(data.kkm); }
+  if (data.kelompok !== undefined) { sets.push('kelompok = ?'); params.push(data.kelompok); }
+  if (data.guruId !== undefined) { sets.push('guru_id = ?'); params.push(data.guruId); }
+  if (!sets.length) return;
+  sets.push('updated_at = ?');
+  params.push(new Date().toISOString());
+  params.push(id);
+  dbRun('UPDATE subjects SET ' + sets.join(', ') + ' WHERE id = ?', params);
+}
+
+function deleteSubject(id) {
+  dbRun('DELETE FROM grade_entries WHERE grade_id IN (SELECT id FROM grades WHERE mapel_id = ?)', [id]);
+  dbRun('DELETE FROM grade_entries_backup WHERE grade_id IN (SELECT id FROM grades WHERE mapel_id = ?)', [id]);
+  dbRun('DELETE FROM grades WHERE mapel_id = ?', [id]);
+  dbRun('DELETE FROM subjects WHERE id = ?', [id]);
+}
+
+// ============================
+// Grades CRUD
+// ============================
+
+function getGrade(schoolId, siswaId, mapelId, jenis) {
+  return dbGet('SELECT * FROM grades WHERE school_id = ? AND siswa_id = ? AND mapel_id = ? AND jenis = ?',
+    [schoolId, siswaId, mapelId, jenis]);
+}
+
+function getOrCreateGrade(schoolId, siswaId, mapelId, jenis) {
+  let g = getGrade(schoolId, siswaId, mapelId, jenis);
+  if (!g) {
+    const id = genId();
+    dbRun('INSERT INTO grades (id, school_id, siswa_id, mapel_id, jenis, guru_id) VALUES (?,?,?,?,?,?)',
+      [id, schoolId, siswaId, mapelId, jenis, '']);
+    g = getGrade(schoolId, siswaId, mapelId, jenis);
+  }
+  return g;
+}
+
+function getGradesBySchool(schoolId) {
+  return dbAll('SELECT * FROM grades WHERE school_id = ?', [schoolId]);
+}
+
+function getGradesByGuru(schoolId, guruId) {
+  return dbAll('SELECT g.* FROM grades g JOIN subjects s ON g.mapel_id = s.id WHERE g.school_id = ? AND s.guru_id = ?',
+    [schoolId, guruId]);
+}
+
+function deleteGradesByMapel(mapelId) {
+  dbRun('DELETE FROM grade_entries WHERE grade_id IN (SELECT id FROM grades WHERE mapel_id = ?)', [mapelId]);
+  dbRun('DELETE FROM grade_entries_backup WHERE grade_id IN (SELECT id FROM grades WHERE mapel_id = ?)', [mapelId]);
+  dbRun('DELETE FROM grades WHERE mapel_id = ?', [mapelId]);
+}
+
+// ============================
+// Grade Entries CRUD
+// ============================
+
+function getGradeEntries(gradeId) {
+  const entries = dbAll('SELECT * FROM grade_entries WHERE grade_id = ? ORDER BY idx', [gradeId]);
+  return entries.map(function(e) { return e.nilai; });
+}
+
+function setGradeEntries(gradeId, schoolId, values) {
+  dbRun('DELETE FROM grade_entries WHERE grade_id = ?', [gradeId]);
+  (values || []).forEach(function(v, idx) {
+    dbRun('INSERT INTO grade_entries (id, school_id, grade_id, idx, nilai) VALUES (?,?,?,?,?)',
+      [genId(), schoolId, gradeId, idx, v]);
+  });
+}
+
+function getGradeBackup(gradeId) {
+  const entries = dbAll('SELECT * FROM grade_entries_backup WHERE grade_id = ? ORDER BY idx', [gradeId]);
+  return entries.map(function(e) { return e.nilai; });
+}
+
+function setGradeBackup(gradeId, schoolId, values) {
+  dbRun('DELETE FROM grade_entries_backup WHERE grade_id = ?', [gradeId]);
+  (values || []).forEach(function(v, idx) {
+    dbRun('INSERT INTO grade_entries_backup (id, school_id, grade_id, idx, nilai) VALUES (?,?,?,?,?)',
+      [genId(), schoolId, gradeId, idx, v]);
+  });
+}
+
+// ============================
+// Extracurriculars CRUD
+// ============================
+
+function getExtracurriculars(schoolId) {
+  return dbAll('SELECT * FROM extracurriculars WHERE school_id = ? ORDER BY nama', [schoolId]);
+}
+
+function createExtracurricular(schoolId, data) {
+  const id = genId();
+  dbRun('INSERT INTO extracurriculars (id, school_id, nama, nilai) VALUES (?,?,?,?)',
+    [id, schoolId, data.nama || '', data.nilai || '']);
+  return id;
+}
+
+function deleteExtracurricular(id) {
+  dbRun('DELETE FROM extracurriculars WHERE id = ?', [id]);
+}
+
+// ============================
+// Sync app_data blob (for backward compat)
+// ============================
+
+function syncAppDataBlob(schoolId) {
+  const appData = rebuildAppData(schoolId);
+  // Preserve sekolah info from existing blob
+  const existing = dbGet('SELECT app_data FROM schools WHERE id = ?', [schoolId]);
+  if (existing) {
+    const raw = ensureAppData(existing.app_data);
+    if (raw && raw.sekolah) appData.sekolah = raw.sekolah;
+    if (raw && raw.tahun) appData.tahun = raw.tahun;
+    if (raw && raw.ambilKelas) appData.ambilKelas = raw.ambilKelas;
+  }
+  dbRun('UPDATE schools SET app_data = ?, updated_at = ? WHERE id = ?',
+    [JSON.stringify(appData), new Date().toISOString(), schoolId]);
+}
+
+// ============================
+// Original helpers (kept for compat)
+// ============================
+
+function migrateSchema() {
+  var cols = dbAll("PRAGMA table_info('users')");
+  var colNames = cols.map(function(r) { return r.name; });
+
+  var schoolCols = dbAll("PRAGMA table_info('schools')");
+  var schoolColNames = schoolCols.map(function(r) { return r.name; });
+  if (!schoolColNames.includes('login_key')) dbRun("ALTER TABLE schools ADD COLUMN login_key TEXT DEFAULT ''");
+
+  if (!colNames.includes('role')) dbRun("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'operator'");
+  if (!colNames.includes('guru_access')) dbRun("ALTER TABLE users ADD COLUMN guru_access TEXT DEFAULT '{}'");
+  if (!colNames.includes('last_login')) dbRun("ALTER TABLE users ADD COLUMN last_login TEXT");
+  if (!colNames.includes('last_activity')) dbRun("ALTER TABLE users ADD COLUMN last_activity TEXT");
+  if (!colNames.includes('is_active')) dbRun("ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1");
+  if (!colNames.includes('password_hash')) dbRun("ALTER TABLE users ADD COLUMN password_hash TEXT");
+
+  var teacherCols = dbAll("PRAGMA table_info('teachers')");
+  var teacherColNames = teacherCols.map(function(r) { return r.name; });
+  if (!teacherColNames.includes('jenis')) dbRun("ALTER TABLE teachers ADD COLUMN jenis TEXT DEFAULT 'wali_kelas'");
+  if (!teacherColNames.includes('mapel_id')) dbRun("ALTER TABLE teachers ADD COLUMN mapel_id TEXT DEFAULT ''");
+}
+
+function getDefaultData(schoolName) {
+  return {
+    sekolah: { nama: schoolName || 'SD NEGERI', npsn: '', alamat: '', kepalaSekolah: '', nip: '', operatorNama: '', jabatan: 'operator', operatorFoto: '', bobotNilai: { harian: 50, pts: 30, pas: 20 } },
+    siswa: [], guru: [],
+    mapel: [
+      { id: 'm1', nama: 'Pend. Agama & Budi Pekerti', kkm: 70, kelompok: 'A' },
+      { id: 'm2', nama: 'PPKn', kkm: 70, kelompok: 'A' },
+      { id: 'm3', nama: 'Bahasa Indonesia', kkm: 70, kelompok: 'A' },
+      { id: 'm4', nama: 'Matematika', kkm: 70, kelompok: 'A' },
+      { id: 'm5', nama: 'IPA', kkm: 65, kelompok: 'A' },
+      { id: 'm6', nama: 'IPS', kkm: 65, kelompok: 'A' },
+      { id: 'm7', nama: 'SBdP', kkm: 65, kelompok: 'B' },
+      { id: 'm8', nama: 'PJOK', kkm: 65, kelompok: 'B' }
+    ],
+    nilai: { harian: {}, pts: {}, pas: {} },
+    ekstrakurikuler: [],
+    tahun: '26/27'
+  };
+}
+
+function ensureAppData(raw) {
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+// ---- Activity Log ----
+function addActivityLog(schoolId, userId, action, detail) {
+  const id = genId();
+  dbRun('INSERT INTO activity_log (id, school_id, user_id, action, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [id, schoolId, userId, action, JSON.stringify(detail || {}), new Date().toISOString()]);
+}
+
+function getActivityLog(schoolId, limit) {
+  return dbAll('SELECT al.*, u.display_name, u.username, u.role FROM activity_log al JOIN users u ON al.user_id = u.id WHERE al.school_id = ? ORDER BY al.created_at DESC LIMIT ?',
+    [schoolId, limit || 100]);
+}
+
+// ---- Deadlines ----
+function getDeadlines(schoolId) {
+  return dbAll('SELECT * FROM deadlines WHERE school_id = ? ORDER BY tenggat ASC', [schoolId]);
+}
+
+function addDeadline(schoolId, data) {
+  const id = genId();
+  dbRun('INSERT INTO deadlines (id, school_id, semester, tahun_ajaran, jenis, mapel_id, kelas, tenggat, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, schoolId, data.semester || '', data.tahun_ajaran || '', data.jenis, data.mapel_id || '', data.kelas || '', data.tenggat, data.created_by || '', new Date().toISOString()]);
+  return id;
+}
+
+function deleteDeadline(id) {
+  dbRun('DELETE FROM deadlines WHERE id = ?', [id]);
+}
+
+// ---- Users ----
+function getUsersBySchool(schoolId, role) {
+  if (role) return dbAll('SELECT * FROM users WHERE school_id = ? AND role = ? AND is_active = 1 ORDER BY display_name', [schoolId, role]);
+  return dbAll('SELECT * FROM users WHERE school_id = ? AND is_active = 1 ORDER BY role, display_name', [schoolId]);
+}
+
+// ============================
+// Init
+// ============================
+
+function initDatabase(dbPath) {
+  DB_PATH = dbPath;
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+  if (fs.existsSync(DB_PATH)) {
+    db = new SQL.Database(fs.readFileSync(DB_PATH));
+  } else {
+    db = new SQL.Database();
+  }
+
+  createOriginalTables();
+  createNormalizedTables();
+  createMigrationTable();
+  migrateSchema();
+  migrateToNormalized();
+  persistDb();
+}
+
+function setSqlJs(sqlJs) {
+  SQL = sqlJs;
+}
+
+module.exports = {
+  setSqlJs, initDatabase, persistDb, dbRun, dbGet, dbAll,
+  getDefaultData, ensureAppData, migrateSchema, genId,
+
+  // Activity Log
+  addActivityLog, getActivityLog,
+
+  // Deadlines
+  getDeadlines, addDeadline, deleteDeadline,
+
+  // Users
+  getUsersBySchool,
+
+  // Students
+  getStudents, getStudentById, createStudent, updateStudent, deleteStudent, deleteAllStudents,
+
+  // Teachers
+  getTeachers, getTeacherById, createTeacher, updateTeacher, deleteTeacher,
+
+  // Subjects
+  getSubjects, getSubjectById, createSubject, updateSubject, deleteSubject,
+
+  // Grades
+  getGrade, getOrCreateGrade, getGradesBySchool, getGradesByGuru, deleteGradesByMapel,
+
+  // Grade Entries
+  getGradeEntries, setGradeEntries, getGradeBackup, setGradeBackup,
+
+  // Extracurriculars
+  getExtracurriculars, createExtracurricular, deleteExtracurricular,
+
+  // Reconstruct
+  rebuildAppData, getSchoolData, syncAppDataBlob
+};

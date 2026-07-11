@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daftar - Planning Rapor 26/27</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+  padding: 20px;
+}
+.auth-card {
+  background: #fff; border-radius: 20px; padding: 40px;
+  width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  animation: cardIn 0.4s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(20px) scale(0.96); } }
+.auth-card h1 { font-size: 1.3rem; text-align: center; margin-bottom: 4px; }
+.auth-card h1 span { color: #38bdf8; }
+.auth-card .subtitle { text-align: center; color: #64748b; font-size: 0.85rem; margin-bottom: 24px; }
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.3px; }
+.form-group input {
+  width: 100%; padding: 11px 14px; border: 1.5px solid #e2e8f0;
+  border-radius: 10px; font-size: 0.92rem; outline: none;
+  transition: all 0.2s; font-family: inherit;
+}
+.form-group input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+.form-group .hint { font-size: 0.75rem; color: #94a3b8; margin-top: 3px; }
+.btn {
+  width: 100%; padding: 12px; border: none; border-radius: 10px;
+  font-size: 0.95rem; font-weight: 700; cursor: pointer; font-family: inherit;
+  transition: all 0.2s;
+}
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-primary:hover { background: #1d4ed8; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.error-msg { background: #fee2e2; color: #991b1b; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 16px; display: none; }
+.success-msg { background: #dcfce7; color: #166534; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 16px; display: none; }
+.form-footer { text-align: center; margin-top: 16px; font-size: 0.82rem; color: #64748b; }
+.form-footer a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+.form-footer a:hover { text-decoration: underline; }
+.loading { display: none; align-items: center; justify-content: center; gap: 8px; }
+.loading.show { display: flex; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="auth-card">
+  <h1>Planning <span>Rapor</span></h1>
+  <p class="subtitle">Daftarkan sekolah baru — langsung masuk setelah daftar</p>
+
+  <div id="errorMsg" class="error-msg"></div>
+  <div id="successMsg" class="success-msg"></div>
+
+  <form onsubmit="return doRegister(event)">
+    <div class="form-group">
+      <label>Nama Sekolah</label>
+      <input type="text" id="regSchool" placeholder="Contoh: SD Negeri 1" required>
+    </div>
+    <div class="form-group">
+      <label>Username (untuk login)</label>
+      <input type="text" id="regUsername" placeholder="Minimal 3 karakter" required minlength="3" autocomplete="username">
+      <div class="hint">Username untuk akun Operator. Contoh: sdn1_2026</div>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="regPassword" placeholder="Minimal 4 karakter" required minlength="4" autocomplete="new-password">
+      <div class="hint">Password untuk akun Operator dan Kepala Sekolah (kepsek/kepsek)</div>
+    </div>
+    <button type="submit" class="btn btn-primary" id="registerBtn">
+      <span id="registerBtnText">Daftar</span>
+      <span class="loading" id="registerLoading"><span class="spinner"></span> Mendaftarkan...</span>
+    </button>
+    <div class="form-footer">
+      Sudah punya akun? <a href="/">Masuk</a>
+    </div>
+  </form>
+</div>
+
+<script>
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorMsg').style.display = 'block';
+  document.getElementById('successMsg').style.display = 'none';
+}
+function showSuccess(msg) {
+  document.getElementById('successMsg').textContent = msg;
+  document.getElementById('successMsg').style.display = 'block';
+  document.getElementById('errorMsg').style.display = 'none';
+}
+function setLoading(loading) {
+  var btn = document.getElementById('registerBtn');
+  var text = document.getElementById('registerBtnText');
+  var spinner = document.getElementById('registerLoading');
+  if (loading) { btn.disabled = true; text.style.display = 'none'; spinner.classList.add('show'); }
+  else { btn.disabled = false; text.style.display = 'inline'; spinner.classList.remove('show'); }
+}
+async function doRegister(e) {
+  e.preventDefault(); setLoading(true);
+  try {
+    var res = await fetch('/api/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        school_name: document.getElementById('regSchool').value.trim(),
+        username: document.getElementById('regUsername').value.trim(),
+        password: document.getElementById('regPassword').value
+      })
+    });
+    var data = await res.json();
+    if (res.ok) { showSuccess('Pendaftaran berhasil!'); setTimeout(function() { window.location.href = '/'; }, 1000); }
+    else showError(data.error || 'Pendaftaran gagal');
+  } catch(err) { showError('Tidak bisa terhubung ke server'); }
+  setLoading(false); return false;
+}
+</script>
+</body>
+</html>

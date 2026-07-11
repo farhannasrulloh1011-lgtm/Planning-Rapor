@@ -1,0 +1,23 @@
+# === Electron build output / runtime binaries (jangan di-track) ===
+*.exe
+*.dll
+*.pak
+*.bin
+*.dat
+resources.pak
+snapshot_blob.bin
+v8_context_snapshot.bin
+vk_swiftshader_icd.json
+LICENSES.chromium.html
+LICENSE.electron.txt
+locales/
+resources/elevate.exe
+
+# === Node dependencies ===
+node_modules/
+
+# === OpenCode internal files ===
+.opencode/
+
+# === Upload user (opsional, bisa di-*keep* jika perlu) ===
+# resources/app/public/uploads/

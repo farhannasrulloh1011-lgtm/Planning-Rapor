@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planning Rapor 26/27 - <%= schoolName %></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/public/css/app.css">
+<script src="/public/js/vendor/html2canvas.min.js"></script>
+<script src="/public/js/vendor/jspdf.umd.min.js"></script>
+<script src="/public/js/vendor/google-fonts-loader.js"></script>
+<script src="/public/js/XLSX/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<div class="bg-blobs">
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+  <div class="blob"></div>
+</div>
+
+<div id="preloader">
+  <div class="logo-wrap" id="preloaderLogoWrap"><i class="bx bxs-graduation" style="font-size:2.4rem;color:#fff"></i></div>
+  <div class="loading-text">Memuat...</div>
+</div>
+
+<script>
+var APP_DATA = <%- appData %>;
+var SCHOOL_ID = '<%= schoolId %>';
+var SCHOOL_NAME = '<%= schoolName %>';
+var USERNAME = '<%= username %>';
+var USER_ROLE = '<%= role %>';
+var DISPLAY_NAME = '<%= displayName %>';
+var GURU_ACCESS = <%- guruAccess %> || {};
+</script>
+
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="brand">
+      <div class="brand-icon">PR</div>
+      <div>
+        <h1>Planning <span>Rapor</span></h1>
+        <div class="school-name" id="sidebarSchoolName"><%= schoolName %></div>
+      </div>
+    </div>
+  </div>
+  <nav class="sidebar-menu" id="sidebarMenu">
+    <div class="menu-item active" data-page="beranda"><span class="icon"><i class='bx bxs-dashboard'></i></span><span class="label">Beranda</span></div>
+    <div class="menu-separator" id="dataSeparator" style="display:none"></div>
+    <div class="menu-section-label" id="dataLabel" style="display:none">Data Master</div>
+    <div class="menu-item" data-page="siswa" id="menuSiswa"><span class="icon"><i class='bx bxs-group'></i></span><span class="label">Data Siswa</span><span class="badge-menu" id="menuSiswaCount">0</span></div>
+    <div class="menu-item" data-page="guru" id="menuGuru"><span class="icon"><i class='bx bxs-chalkboard'></i></span><span class="label">Data Guru</span><span class="badge-menu" id="menuGuruCount">0</span></div>
+    <div class="menu-item" data-page="nilai" id="menuNilai"><span class="icon"><i class='bx bxs-edit-alt'></i></span><span class="label">Manajemen Nilai</span></div>
+    <div class="menu-item sub-menu-item" data-page="nilai_harian" style="display:none"><span class="icon"><i class='bx bxs-circle'></i></span><span class="label">Nilai Harian</span></div>
+    <div class="menu-item sub-menu-item" data-page="nilai_pts" style="display:none"><span class="icon"><i class='bx bxs-circle'></i></span><span class="label">Nilai PTS</span></div>
+    <div class="menu-item sub-menu-item" data-page="nilai_pas" style="display:none"><span class="icon"><i class='bx bxs-circle'></i></span><span class="label">Nilai PAS</span></div>
+    <div class="menu-item" data-page="rekap" id="menuRekap"><span class="icon"><i class='bx bxs-server'></i></span><span class="label">Data Rekap</span></div>
+    <div class="menu-item" data-page="sertifikat" id="menuSertifikat"><span class="icon"><i class='bx bxs-certification'></i></span><span class="label">Sertifikat</span></div>
+    <div class="menu-item" data-page="update_app" id="menuUpdateApp" style="display:none"><span class="icon"><i class='bx bxs-download'></i></span><span class="label">Update App</span></div>
+    <div class="menu-separator" id="adminSeparator" style="display:none"></div>
+    <div class="menu-section-label" id="adminLabel" style="display:none">Administrasi</div>
+    <div class="menu-item" data-page="deadlines" id="menuDeadlines" style="display:none"><span class="icon"><i class='bx bxs-calendar-exclamation'></i></span><span class="label">Tenggat Waktu</span></div>
+    <div class="menu-item" data-page="activity" id="menuActivity" style="display:none"><span class="icon"><i class='bx bxs-time'></i></span><span class="label">Aktivitas User</span></div>
+    <div class="menu-item" data-page="pengguna" id="menuPengguna" style="display:none"><span class="icon"><i class='bx bxs-user-detail'></i></span><span class="label">Manajemen Pengguna</span></div>
+    <div class="menu-separator" id="guruSeparator" style="display:none"></div>
+    <div class="menu-section-label" id="guruLabel" style="display:none">Guru</div>
+    <div class="menu-item" data-page="guru_mapel" id="menuGuruMapel" style="display:none"><span class="icon"><i class='bx bxs-book-open'></i></span><span class="label">Input Mapel</span></div>
+    <div class="menu-item" data-page="guru_nilai" id="menuGuruNilai" style="display:none"><span class="icon"><i class='bx bxs-edit'></i></span><span class="label">Input Nilai</span></div>
+    <div class="menu-item" data-page="mapel" id="menuGuruSkema" style="display:none"><span class="icon"><i class='bx bxs-bulb'></i></span><span class="label">Skema Penilaian</span><span class="badge-menu" id="menuMapelCount">0</span></div>
+    <div class="menu-item" data-page="apresiasi" id="menuApresiasi" style="display:none"><span class="icon"><i class='bx bxs-gift'></i></span><span class="label">Apresiasi</span></div>
+    <div class="menu-separator"></div>
+    <div class="menu-item" onclick="location.reload()" style="cursor:pointer"><span class="icon"><i class='bx bx-refresh'></i></span><span class="label">Refresh</span></div>
+    <div class="menu-item" onclick="openAmbilData()" style="cursor:pointer;display:none" id="menuAmbilData"><span class="icon"><i class='bx bxs-cloud-download'></i></span><span class="label">Ambil Data</span></div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="avatar" id="sidebarAvatar">
+      <span id="sidebarAvatarText"><%= username.charAt(0).toUpperCase() %></span>
+    </div>
+    <div class="user-info">
+      <div class="user-name" id="sidebarUserName"><%= displayName || username %></div>
+      <div class="user-role" id="sidebarUserRole"><%= role === 'kepsek' ? 'Kepala Sekolah' : role === 'guru' ? 'Guru' : 'Operator' %></div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">&#9776;</button>
+      <h2 id="pageTitle">Beranda</h2>
+    </div>
+    <div class="topbar-right">
+      <span class="save-indicator saved" id="saveIndicator">Tersimpan</span>
+      <span class="user-badge" id="topbarUsername"><%= displayName || username %></span>
+      <span class="user-badge role-badge" id="topbarRole"><%= role === 'kepsek' ? 'Kepsek' : role === 'guru' ? 'Guru' : 'Operator' %></span>
+      <button class="btn-logout" onclick="doLogout()">Keluar</button>
+    </div>
+  </div>
+  <div class="content" id="mainContent"></div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalContent"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="/public/js/helpers.js"></script>
+<script src="/public/js/data.js"></script>
+<script src="/public/js/ui.js"></script>
+<script src="/public/js/pages/profile.js"></script>
+<script src="/public/js/pages/beranda.js"></script>
+<script src="/public/js/pages/siswa.js"></script>
+<script src="/public/js/pages/guru.js"></script>
+<script src="/public/js/pages/mapel.js"></script>
+<script src="/public/js/pages/nilai.js"></script>
+<script src="/public/js/pages/rekap.js"></script>
+<script src="/public/js/pages/certificate-designer.js"></script>
+<script src="/public/js/pages/sertifikat.js"></script>
+<script src="/public/js/pages/monitoring.js"></script>
+<script src="/public/js/pages/deadlines.js"></script>
+<script src="/public/js/pages/activity.js"></script>
+<script src="/public/js/pages/pengguna.js"></script>
+<script src="/public/js/pages/guru-dashboard.js"></script>
+<script src="/public/js/pages/guru-mapel.js"></script>
+<script src="/public/js/pages/guru-nilai.js"></script>
+<script src="/public/js/pages/sync.js"></script>
+<script src="/public/js/pages/update-app.js"></script>
+<script src="/public/js/pages/apresiasi.js"></script>
+<script>
+applyRoleVisibility();
+updateMenuCounts();
+updateSidebarAvatar();
+updatePreloaderLogo();
+document.getElementById('preloader').classList.add('hide');
+setTimeout(function(){ document.getElementById('preloader').style.display = 'none'; }, 500);
+navigate('beranda');
+</script>
+</body>
+</html>
