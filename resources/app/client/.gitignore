@@ -1,0 +1,8 @@
+# Environment (RAHASIA — jangan pernah di-commit; salin dari .env.example)
+.env
+.env.local
+.env.*.local
+
+# Build & dependencies (sudah di-ignore repo utama, dicatat ulang agar eksplisit)
+node_modules/
+dist/

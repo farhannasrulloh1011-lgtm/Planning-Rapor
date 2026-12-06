@@ -40,6 +40,19 @@ async function startServer(options = {}) {
 
   app.use(loadUser);
   createRouter(app);
+
+  // === Migrasi React + Tailwind (sisi baru, paralel; app vanilla tetap di '/') ===
+  // Sajikan hasil build Vite client/. Jalankan `npm run build` di resources/app/client.
+  //
+  // CATATAN (Fase 2): `/react` kini TERBUKA tanpa sesi Express.
+  // Halaman auth React (Landing -> pilih peran -> Login/Register) yang
+  // menentukan akses, bukan middleware ini — karena login bisa lewat
+  // Supabase Auth yang tidak tahu sesi Express. App vanilla di '/' tidak
+  // tersentuh; gerbangnya tetap `loginRequired` di route masing-masing.
+  var clientDist = path.join(__dirname, 'client', 'dist');
+  app.use('/react', express.static(clientDist));
+  app.get('/react/*', function(req, res) { res.sendFile(path.join(clientDist, 'index.html')); });
+
   app.use(errorHandler);
 
   return new Promise(function(resolve, reject) {

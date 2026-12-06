@@ -45,6 +45,7 @@ function migrateSchema() {
   var teacherColNames = teacherCols.map(function(r) { return r.name; });
   if (!teacherColNames.includes('jenis')) dbRun("ALTER TABLE teachers ADD COLUMN jenis TEXT DEFAULT 'wali_kelas'");
   if (!teacherColNames.includes('mapel_id')) dbRun("ALTER TABLE teachers ADD COLUMN mapel_id TEXT DEFAULT ''");
+  if (!teacherColNames.includes('jumlah_siswa')) dbRun("ALTER TABLE teachers ADD COLUMN jumlah_siswa INTEGER DEFAULT 0");
 }
 
 function isLoginKeyValid(school) {

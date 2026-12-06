@@ -51,7 +51,8 @@ function rebuildAppData(schoolId) {
       return {
         id: t.id, nama: t.nama, nip: t.nip, kelas: kelasStr,
         waliKelas: t.wali_kelas === 1,
-        jenis: t.jenis || 'wali_kelas', mapelId: t.mapel_id || ''
+        jenis: t.jenis || 'wali_kelas', mapelId: t.mapel_id || '',
+        jumlahSiswa: t.jumlah_siswa || 0
       };
     }),
     mapel: subjects.map(function(m) {

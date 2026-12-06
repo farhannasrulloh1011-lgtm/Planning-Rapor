@@ -1,0 +1,749 @@
+// ============================================================================
+// Lapisan data Supabase — menerjemahkan kontrak `/api/*` ke query PostgreSQL.
+//
+// Dipakai HANYA saat isSupabaseMode === true (lihat lib/supabase.js).
+// Saat mode Express, api.js tetap memakai fetch seperti biasa.
+//
+// PRINSIP (AGENTS.md §2.2): bentuk objek yang dikembalikan DIJAGA PERSIS
+// sama dengan backend Express, supaya 13 halaman React tidak perlu berubah:
+//   GET  /api/data  -> { sekolah, siswa, guru, mapel, nilai, ekstrakurikuler, tahun }
+//   POST /api/save  -> { ok, updated_at }
+//   GET  /api/deadlines, /api/activity, /api/users, /api/monitoring/*, ...
+//
+// Semua query menyaring `school_id` secara EKSPLISIT selain mengandalkan RLS,
+// supaya tetap benar walau RLS belum aktif — dan supaya salah konfigurasi
+// terdeteksi sebagai "0 baris" yang jelas, bukan bocor data lintas sekolah.
+//
+// 9 tabel yang disentuh: schools, students, teachers, teacher_kelas, subjects,
+// grades, grade_entries, deadlines, activity_log (+ grade_entries_backup,
+// extracurriculars, users sebagai pelengkap).
+// ============================================================================
+import { supabase } from './supabase.js';
+import { genId, defaultData } from '../helpers.js';
+
+const ASSESS = ['harian', 'pts', 'pas'];
+const CHUNK = 500; // batas baris per request Supabase/PostgREST
+
+/** Error yang mudah dipahami user, termasuk deteksi skema belum dipasang. */
+function fail(error, ctx) {
+  const msg = (error && error.message) || String(error);
+  if (/does not exist|schema cache|Could not find the table/i.test(msg)) {
+    throw new Error('Tabel Supabase belum ada — jalankan supabase/schema.sql di SQL Editor dulu.');
+  }
+  throw new Error(ctx + ': ' + msg);
+}
+
+/** Select satu tabel, terfilter sekolah. */
+async function rows(table, cols, schoolId) {
+  let q = supabase.from(table).select(cols || '*');
+  if (schoolId) q = q.eq('school_id', schoolId);
+  const { data, error } = await q;
+  if (error) fail(error, table);
+  return data || [];
+}
+
+/** Insert/upsert per-chunk (PostgREST membatasi ukuran body). */
+async function upsert(table, chunkRows) {
+  for (let i = 0; i < chunkRows.length; i += CHUNK) {
+    const part = chunkRows.slice(i, i + CHUNK);
+    const { error } = await supabase.from(table).upsert(part, { onConflict: 'id' });
+    if (error) fail(error, 'simpan ' + table);
+  }
+}
+
+async function del(table, ids) {
+  if (!ids || !ids.length) return;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const { error } = await supabase.from(table).delete().in('id', ids.slice(i, i + CHUNK));
+    if (error) fail(error, 'hapus ' + table);
+  }
+}
+
+// ===========================================================================
+// ME  (GET /api/me)
+// ===========================================================================
+export async function sbMe() {
+  const { data: auth } = await supabase.auth.getSession();
+  if (!auth || !auth.session) return { user: null, school: null };
+
+  const { data: u, error } = await supabase
+    .from('users')
+    .select('id, username, display_name, school_id, role, guru_access, is_active')
+    .eq('auth_uid', auth.session.user.id)
+    .maybeSingle();
+  if (error) fail(error, 'users');
+  if (!u) return { user: null, school: null, registered: false };
+  if (u.is_active === false) throw new Error('Akun tidak aktif');
+
+  const { data: s, error: sErr } = await supabase
+    .from('schools').select('id, name, address, kepala_sekolah').eq('id', u.school_id).maybeSingle();
+  if (sErr) fail(sErr, 'schools');
+
+  return { user: shapeUser(u), school: s || null };
+}
+
+export function shapeUser(u) {
+  if (!u) return null;
+  let ga = u.guru_access || {};
+  if (typeof ga === 'string') { try { ga = JSON.parse(ga); } catch (e) { ga = {}; } }
+  return {
+    id: u.id, username: u.username, display_name: u.display_name,
+    school_id: u.school_id, role: u.role, guru_access: ga
+  };
+}
+
+// ===========================================================================
+// GET /api/data  — baca seluruh tabel lalu susun jadi kontrak lama
+// ===========================================================================
+export async function sbGetSchoolData(user) {
+  const schoolId = user.school_id;
+
+  const [schoolR, siswaR, guruR, mapelR, ekskulR, gradeR, entR, bakR] = await Promise.all([
+    supabase.from('schools').select('name, address, kepala_sekolah, app_data').eq('id', schoolId).maybeSingle(),
+    rows('students', '*', schoolId),
+    rows('teachers', '*', schoolId),
+    rows('subjects', '*', schoolId),
+    rows('extracurriculars', '*', schoolId),
+    rows('grades', '*', schoolId),
+    rows('grade_entries', '*', schoolId),
+    rows('grade_entries_backup', '*', schoolId)
+  ]);
+  if (schoolR.error) fail(schoolR.error, 'schools');
+
+  const school = schoolR.data || {};
+  const appData = school.app_data || {};
+  const rawSekolah = appData.sekolah || {};
+
+  // --- teacher_kelas (tabel turunan, tanpa school_id) -> filter by teacher id
+  const guruIds = guruR.map(t => t.id);
+  let kelasRows = [];
+  if (guruIds.length) {
+    const { data, error } = await supabase
+      .from('teacher_kelas').select('teacher_id, kelas').in('teacher_id', guruIds);
+    if (error) fail(error, 'teacher_kelas');
+    kelasRows = data || [];
+  }
+  const kelasByTeacher = {};
+  kelasRows.forEach(r => {
+    (kelasByTeacher[r.teacher_id] = kelasByTeacher[r.teacher_id] || []).push(r.kelas);
+  });
+
+  // --- nilai: 1 baris per (siswa, mapel, jenis) -> key "${siswaId}_${mapelId}"
+  const mapelGuruMap = {};
+  mapelR.forEach(m => { mapelGuruMap[m.id] = m.guru_id || ''; });
+
+  const entByGrade = {}, bakByGrade = {};
+  entR.forEach(e => { (entByGrade[e.grade_id] = entByGrade[e.grade_id] || []).push(e); });
+  bakR.forEach(e => { (bakByGrade[e.grade_id] = bakByGrade[e.grade_id] || []).push(e); });
+
+  const nilai = { harian: {}, pts: {}, pas: {} };
+  gradeR.forEach(g => {
+    const key = g.siswa_id + '_' + g.mapel_id;
+    const ent = (entByGrade[g.id] || []).slice().sort((a, b) => a.idx - b.idx);
+    const bak = (bakByGrade[g.id] || []).slice().sort((a, b) => a.idx - b.idx);
+    if (!nilai[g.jenis]) nilai[g.jenis] = {};
+    nilai[g.jenis][key] = {
+      nilai: ent.map(e => e.nilai),
+      nilai_asli: bak.length ? bak.map(e => e.nilai) : [],
+      guruId: mapelGuruMap[g.mapel_id] || ''
+    };
+  });
+
+  const d = {
+    sekolah: buildSekolah(school, rawSekolah),
+    siswa: siswaR.map(s => ({
+      id: s.id, nama: s.nama, nis: s.nis, nisn: s.nisn, kelas: s.kelas,
+      jk: s.jk, tempatLahir: s.tempat_lahir, tglLahir: s.tgl_lahir,
+      agama: s.agama, alamat: s.alamat, ayah: s.ayah, ibu: s.ibu
+    })),
+    guru: guruR.map(t => ({
+      id: t.id, nama: t.nama, nip: t.nip,
+      kelas: (kelasByTeacher[t.id] || []).join(','),
+      waliKelas: t.wali_kelas === true,
+      jenis: t.jenis || 'wali_kelas',
+      mapelId: t.mapel_id || '',
+      jumlahSiswa: t.jumlah_siswa || 0
+    })),
+    mapel: mapelR.map(m => ({ id: m.id, nama: m.nama, kkm: m.kkm, kelompok: m.kelompok, guruId: m.guru_id })),
+    nilai,
+    ekstrakurikuler: ekskulR.map(e => ({ nama: e.nama, nilai: e.nilai })),
+    tahun: appData.tahun || '26/27'
+  };
+  if (appData.ambilKelas) d.ambilKelas = appData.ambilKelas;
+
+  return filterGuruAccess(d, user);
+}
+
+/** Padanan defaultData() + overlay kolom schools + overlay app_data.sekolah. */
+function buildSekolah(school, raw) {
+  const base = defaultData(school.name || '', '').sekolah;
+  const out = {
+    ...base,
+    nama: school.name || '',
+    alamat: school.address || '',
+    kepalaSekolah: school.kepala_sekolah || '',
+    logoSekolah: '', kecamatan: ''
+  };
+  // Overlay app_data.sekolah (kecuali bobotNilai/gradeThreshold yang ditangani khusus)
+  Object.keys(raw || {}).forEach(k => {
+    if (k !== 'bobotNilai' && k !== 'gradeThreshold') out[k] = raw[k];
+  });
+  if (raw && raw.bobotNilai) out.bobotNilai = raw.bobotNilai;
+  if (raw && raw.gradeThreshold) out.gradeThreshold = raw.gradeThreshold;
+  return out;
+}
+
+/** Filter siswa/nilai untuk role guru (persis /api/data di Express). */
+function filterGuruAccess(d, user) {
+  if (user.role !== 'guru') return d;
+
+  const ga = user.guru_access || {};
+  const guruId = (user.username || '').replace('guru_', '');
+  const guruData = (d.guru || []).find(g => g.id === guruId);
+
+  // Guru Mapel: lihat semua siswa
+  if (guruData && guruData.jenis === 'guru_mapel') return d;
+
+  // Wali Kelas: filter per kelas
+  let kelasArr = (ga.kelas || []).map(String);
+  if (!kelasArr.length && guruData && guruData.kelas) {
+    kelasArr = guruData.kelas.split(',').map(k => k.trim());
+  }
+  if (kelasArr.length) {
+    const allowed = d.siswa.filter(s => kelasArr.indexOf(s.kelas) >= 0).map(s => s.id);
+    d.siswa = d.siswa.filter(s => allowed.indexOf(s.id) >= 0);
+    ASSESS.forEach(t => {
+      if (!d.nilai[t]) return;
+      const f = {};
+      Object.keys(d.nilai[t]).forEach(key => {
+        if (allowed.indexOf(key.split('_')[0]) >= 0) f[key] = d.nilai[t][key];
+      });
+      d.nilai[t] = f;
+    });
+  }
+  return d;
+}
+
+// ===========================================================================
+// POST /api/save  — tulis balik ke tabel (semantik diff sama dgn Express)
+// ===========================================================================
+export async function sbSaveData(payload, user) {
+  const schoolId = user.school_id;
+  const now = new Date().toISOString();
+
+  if (user.role === 'guru') {
+    // Guru hanya boleh ubah nilai, mapel, dan profil (paritas Express)
+    if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
+    if (payload.mapel) await saveMapel(schoolId, payload.mapel);
+    if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1 });
+  } else {
+    if (payload.siswa) await saveSiswa(schoolId, payload.siswa);
+    if (payload.guru) await saveGuru(schoolId, payload.guru);
+    if (payload.mapel) await saveMapel(schoolId, payload.mapel);
+    if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
+    if (payload.ekstrakurikuler) await saveEkskul(schoolId, payload.ekstrakurikuler);
+    if (payload.sekolah || payload.tahun || payload.ambilKelas) {
+      await saveAppData(schoolId, payload);
+    }
+  }
+  return { ok: true, updated_at: now };
+}
+
+async function saveSiswa(schoolId, arr) {
+  const existing = await rows('students', 'id', schoolId);
+  const incoming = arr.map(s => s.id).filter(Boolean);
+  await del('students', existing.filter(s => !incoming.includes(s.id)).map(s => s.id));
+
+  await upsert('students', arr.map(s => ({
+    id: s.id || genId(), school_id: schoolId,
+    nama: s.nama || '', nis: s.nis || '', nisn: s.nisn || '', kelas: s.kelas || '',
+    jk: s.jk || '', tempat_lahir: s.tempatLahir || '', tgl_lahir: s.tglLahir || '',
+    agama: s.agama || '', alamat: s.alamat || '', ayah: s.ayah || '', ibu: s.ibu || ''
+  })));
+}
+
+async function saveGuru(schoolId, arr) {
+  const existing = await rows('teachers', 'id', schoolId);
+  const incoming = arr.map(g => g.id).filter(Boolean);
+  await del('teachers', existing.filter(g => !incoming.includes(g.id)).map(g => g.id));
+
+  // id dijamin dulu supaya baris teacher_kelas menunjuk ke id yang benar
+  const withIds = arr.map(g => ({ ...g, id: g.id || genId() }));
+
+  await upsert('teachers', withIds.map(g => ({
+    id: g.id, school_id: schoolId,
+    nama: g.nama || '', nip: g.nip || '',
+    wali_kelas: !!g.waliKelas,
+    jenis: g.jenis || 'wali_kelas',
+    mapel_id: g.mapelId || '',
+    jumlah_siswa: parseInt(g.jumlahSiswa, 10) || 0
+  })));
+
+  // teacher_kelas: hapus lalu pasang ulang (turunan dari teachers)
+  const ids = withIds.map(g => g.id);
+  if (ids.length) {
+    const { error } = await supabase.from('teacher_kelas').delete().in('teacher_id', ids);
+    if (error) fail(error, 'teacher_kelas');
+  }
+  const tk = [];
+  withIds.forEach(g => {
+    String(g.kelas || '').split(',').map(k => k.trim()).filter(Boolean)
+      .forEach(k => tk.push({ id: genId(), teacher_id: g.id, kelas: k }));
+  });
+  if (tk.length) {
+    const { error } = await supabase.from('teacher_kelas').upsert(tk, { onConflict: 'id' });
+    if (error) fail(error, 'teacher_kelas');
+  }
+}
+
+async function saveMapel(schoolId, arr) {
+  const existing = await rows('subjects', 'id', schoolId);
+  const incoming = arr.map(m => m.id).filter(Boolean);
+  await del('subjects', existing.filter(m => !incoming.includes(m.id)).map(m => m.id));
+
+  await upsert('subjects', arr.map(m => ({
+    id: m.id || genId(), school_id: schoolId,
+    nama: m.nama || '', kkm: parseInt(m.kkm, 10) || 70,
+    kelompok: m.kelompok || 'A', guru_id: m.guruId || ''
+  })));
+}
+
+async function saveEkskul(schoolId, arr) {
+  // Express: replace-all (DELETE semua lalu insert ulang)
+  const { error } = await supabase.from('extracurriculars').delete().eq('school_id', schoolId);
+  if (error) fail(error, 'extracurriculars');
+  const mapped = (arr || []).map(e => ({
+    id: genId(), school_id: schoolId, nama: e.nama || '', nilai: e.nilai || ''
+  }));
+  if (mapped.length) await upsert('extracurriculars', mapped);
+}
+
+async function saveNilai(schoolId, nilai, userId) {
+  const existing = await rows('grades', '*', schoolId);
+  const byKey = {};
+  existing.forEach(g => { byKey[g.siswa_id + '_' + g.mapel_id + '_' + g.jenis] = g; });
+
+  const newGrades = [];
+  const work = []; // { gradeId, siswaId, mapelId, jenis, entry }
+
+  ASSESS.forEach(jenis => {
+    const map = nilai[jenis] || {};
+    Object.keys(map).forEach(key => {
+      const parts = key.split('_');
+      const siswaId = parts[0];
+      const mapelId = parts.slice(1).join('_');
+      const entry = map[key] || {};
+      const found = byKey[siswaId + '_' + mapelId + '_' + jenis];
+      if (found) {
+        work.push({ gradeId: found.id, siswaId, mapelId, jenis, entry });
+      } else {
+        const id = genId();
+        byKey[siswaId + '_' + mapelId + '_' + jenis] = { id };
+        newGrades.push({ id, school_id: schoolId, siswa_id: siswaId, mapel_id: mapelId, jenis });
+        work.push({ gradeId: id, siswaId, mapelId, jenis, entry });
+      }
+    });
+  });
+
+  if (newGrades.length) await upsert('grades', newGrades);
+
+  // Tulis ulang entries per grade: hapus lalu insert (idx = urutan array)
+  for (const w of work) {
+    const vals = (w.entry.nilai || []);
+    const { error: dErr } = await supabase.from('grade_entries').delete().eq('grade_id', w.gradeId);
+    if (dErr) fail(dErr, 'grade_entries');
+    if (vals.length) {
+      const { error } = await supabase.from('grade_entries').upsert(
+        vals.map((v, i) => ({ id: genId(), school_id: schoolId, grade_id: w.gradeId, idx: i, nilai: v === '' || v === null ? null : Number(v) })),
+        { onConflict: 'id' });
+      if (error) fail(error, 'grade_entries');
+    }
+
+    if (w.entry.nilai_asli) {
+      const bak = w.entry.nilai_asli;
+      const { error: bErr } = await supabase.from('grade_entries_backup').delete().eq('grade_id', w.gradeId);
+      if (bErr) fail(bErr, 'grade_entries_backup');
+      if (bak.length) {
+        const { error } = await supabase.from('grade_entries_backup').upsert(
+          bak.map((v, i) => ({ id: genId(), school_id: schoolId, grade_id: w.gradeId, idx: i, nilai: v === '' || v === null ? null : Number(v) })),
+          { onConflict: 'id' });
+        if (error) fail(error, 'grade_entries_backup');
+      }
+    }
+  }
+
+  if (userId && work.length) {
+    await logActivity(schoolId, userId, 'save_nilai', { count: work.length });
+  }
+}
+
+/** Update app_data blob (sekolah/tahun/ambilKelas) + kolom schools. */
+async function saveAppData(schoolId, payload) {
+  const { data: school, error } = await supabase
+    .from('schools').select('app_data').eq('id', schoolId).maybeSingle();
+  if (error) fail(error, 'schools');
+  const appData = (school && school.app_data) || {};
+  if (payload.sekolah) appData.sekolah = payload.sekolah;
+  if (payload.tahun) appData.tahun = payload.tahun;
+  if (payload.ambilKelas) appData.ambilKelas = payload.ambilKelas;
+
+  const { error: uErr } = await supabase.from('schools')
+    .update({ app_data: appData, updated_at: new Date().toISOString() }).eq('id', schoolId);
+  if (uErr) fail(uErr, 'schools');
+}
+
+/** Guru: hanya field tertentu yang boleh diubah (paritas Express). */
+async function saveSekolahPartial(schoolId, sekolah, allowed) {
+  const { data: school, error } = await supabase
+    .from('schools').select('app_data').eq('id', schoolId).maybeSingle();
+  if (error) fail(error, 'schools');
+  const appData = (school && school.app_data) || {};
+  const cur = appData.sekolah || {};
+  Object.keys(allowed).forEach(k => { if (sekolah[k] !== undefined) cur[k] = sekolah[k]; });
+  appData.sekolah = cur;
+  const { error: uErr } = await supabase.from('schools')
+    .update({ app_data: appData, updated_at: new Date().toISOString() }).eq('id', schoolId);
+  if (uErr) fail(uErr, 'schools');
+}
+
+// ===========================================================================
+// DEADLINES
+// ===========================================================================
+export async function sbDeadlines(schoolId) {
+  const { data, error } = await supabase.from('deadlines')
+    .select('*').eq('school_id', schoolId).order('tenggat', { ascending: true });
+  if (error) fail(error, 'deadlines');
+  return data || [];
+}
+
+export async function sbAddDeadline(schoolId, body, userId) {
+  const { jenis, mapel_id, kelas, tenggat, semester, tahun_ajaran } = body || {};
+  if (!jenis || !tenggat) throw new Error('Jenis dan tenggat harus diisi');
+  const id = genId();
+  const { error } = await supabase.from('deadlines').insert({
+    id, school_id: schoolId, jenis, mapel_id: mapel_id || '', kelas: kelas || '',
+    tenggat, semester: semester || '1', tahun_ajaran: tahun_ajaran || '26/27',
+    created_by: userId || ''
+  });
+  if (error) fail(error, 'deadlines');
+  await logActivity(schoolId, userId, 'add_deadline', { jenis });
+  return { ok: true, id };
+}
+
+export async function sbDeleteDeadline(schoolId, id, userId) {
+  if (!id) throw new Error('ID diperlukan');
+  const { error } = await supabase.from('deadlines').delete().eq('id', id);
+  if (error) fail(error, 'deadlines');
+  await logActivity(schoolId, userId, 'delete_deadline', { id });
+  return { ok: true };
+}
+
+// ===========================================================================
+// ACTIVITY LOG
+// ===========================================================================
+export async function sbActivity(schoolId, limit) {
+  const { data, error } = await supabase.from('activity_log')
+    .select('*, users(display_name, username, role)')
+    .eq('school_id', schoolId)
+    .order('created_at', { ascending: false })
+    .limit(limit || 100);
+  if (error) fail(error, 'activity_log');
+  // Bentuk persis JOIN Express: field user menempel rata di objek
+  return (data || []).map(r => {
+    const u = r.users || {};
+    const { users, ...rest } = r;
+    return { ...rest, display_name: u.display_name, username: u.username, role: u.role };
+  });
+}
+
+export async function logActivity(schoolId, userId, action, detail) {
+  const { error } = await supabase.from('activity_log').insert({
+    id: genId(), school_id: schoolId, user_id: userId || '',
+    action, detail: detail || {}
+  });
+  if (error) fail(error, 'activity_log');
+}
+
+// ===========================================================================
+// USERS
+// ===========================================================================
+export async function sbUsers(schoolId) {
+  const { data, error } = await supabase.from('users')
+    .select('id, username, display_name, role, is_active, guru_access, last_login, created_at')
+    .eq('school_id', schoolId).order('role').order('display_name');
+  if (error) fail(error, 'users');
+  return (data || []).map(u => {
+    let ga = u.guru_access || {};
+    if (typeof ga === 'string') { try { ga = JSON.parse(ga); } catch (e) { ga = {}; } }
+    return { ...u, guru_access: ga };
+  });
+}
+
+/**
+ * Buat user baru. Catatan jujur: password disimpan di Supabase Auth
+ * (auth.users) — di sini hanya baris `users` yang ditulis, dan itu butuh
+ * signUp terpisah. Lihat auth.js sbRegisterUser().
+ */
+export async function sbCreateUser(schoolId, body, actorId) {
+  const { username, password, display_name, role, guru_access } = body || {};
+  if (!username || !password || !role) throw new Error('Username, password, dan role harus diisi');
+  const uname = username.trim().toLowerCase();
+
+  const { data: dup } = await supabase.from('users')
+    .select('id').eq('school_id', schoolId).eq('username', uname).maybeSingle();
+  if (dup) throw new Error('Username sudah digunakan');
+
+  const id = genId();
+  const { error } = await supabase.from('users').insert({
+    id, school_id: schoolId, username: uname, display_name: display_name || uname,
+    role, guru_access: guru_access || {}, password_hash: password,
+    is_active: true
+  });
+  if (error) fail(error, 'users');
+  await logActivity(schoolId, actorId, 'create_user', { username: uname, role });
+  return { ok: true, id };
+}
+
+export async function sbUpdateUser(schoolId, body, actorId) {
+  const { id, display_name, role, guru_access, is_active } = body || {};
+  if (!id) throw new Error('ID user diperlukan');
+  const patch = {};
+  if (display_name !== undefined) patch.display_name = display_name;
+  if (role !== undefined) patch.role = role;
+  if (guru_access !== undefined) patch.guru_access = guru_access;
+  if (is_active !== undefined) patch.is_active = !!is_active;
+  if (Object.keys(patch).length) {
+    const { error } = await supabase.from('users').update(patch)
+      .eq('id', id).eq('school_id', schoolId);
+    if (error) fail(error, 'users');
+  }
+  await logActivity(schoolId, actorId, 'update_user', { id });
+  return { ok: true };
+}
+
+export async function sbDeleteUser(schoolId, id, actorId) {
+  if (!id) throw new Error('ID user diperlukan');
+  const { error } = await supabase.from('users')
+    .update({ is_active: false }).eq('id', id).eq('school_id', schoolId);
+  if (error) fail(error, 'users');
+  await logActivity(schoolId, actorId, 'delete_user', { id });
+  return { ok: true };
+}
+
+// ===========================================================================
+// MAGIC LINK GURU
+// ===========================================================================
+export async function sbGenerateGuruLink(schoolId, actorId) {
+  const key = genId();
+  const now = new Date().toISOString();
+  const { error } = await supabase.from('schools').update({
+    login_key: key, login_key_created_at: now, login_key_used: false
+  }).eq('id', schoolId);
+  if (error) fail(error, 'schools');
+  await logActivity(schoolId, actorId, 'generate_guru_link', {});
+  return { ok: true, key, link: window.location.origin + '/guru-masuk/' + key };
+}
+
+export async function sbGuruLoginList() {
+  const { data, error } = await supabase.from('users')
+    .select('id, display_name').eq('role', 'guru').eq('is_active', true)
+    .order('display_name');
+  if (error) fail(error, 'users');
+  return (data || []).map(g => ({ id: g.id, nama: g.display_name }));
+}
+
+// ===========================================================================
+// SAVE-PROFILE  (POST /api/save-profile)
+// ===========================================================================
+export async function sbSaveProfile(schoolId, body, userId) {
+  const { nama, npsn, alamat, kecamatan, kepalaSekolah, operatorNama, jabatan,
+    logoSekolah, operatorFoto } = body || {};
+
+  const { data: school, error } = await supabase.from('schools')
+    .select('app_data').eq('id', schoolId).maybeSingle();
+  if (error) fail(error, 'schools');
+  const appData = (school && school.app_data) || {};
+  const s = appData.sekolah || {};
+  if (nama !== undefined) s.nama = nama;
+  if (npsn !== undefined) s.npsn = npsn;
+  if (alamat !== undefined) s.alamat = alamat;
+  if (kecamatan !== undefined) s.kecamatan = kecamatan;
+  if (kepalaSekolah !== undefined) s.kepalaSekolah = kepalaSekolah;
+  if (operatorNama !== undefined) s.operatorNama = operatorNama;
+  if (jabatan !== undefined) s.jabatan = jabatan;
+  if (logoSekolah !== undefined) s.logoSekolah = logoSekolah;
+  if (operatorFoto !== undefined) s.operatorFoto = operatorFoto;
+  appData.sekolah = s;
+
+  const patch = {
+    app_data: appData, updated_at: new Date().toISOString(),
+    name: nama || '', address: alamat || '', kepala_sekolah: kepalaSekolah || ''
+  };
+  const { error: uErr } = await supabase.from('schools').update(patch).eq('id', schoolId);
+  if (uErr) fail(uErr, 'schools');
+
+  if (operatorNama && operatorNama.trim()) {
+    const { error: uu } = await supabase.from('users')
+      .update({ display_name: operatorNama.trim() }).eq('id', userId);
+    if (uu) fail(uu, 'users');
+  }
+  await logActivity(schoolId, userId, 'update_profile', {});
+  return { ok: true };
+}
+
+// ===========================================================================
+// MONITORING — dihitung di client dari tabel yang sama ( Express menghitung
+// di server ). Hasilnya identik karena logika disalin apa adanya.
+// ===========================================================================
+function rataOf(entries) {
+  const nums = entries.filter(v => v !== '' && v !== null && v !== undefined).map(Number);
+  if (!nums.length) return 0;
+  return Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10;
+}
+
+async function monitoringBase(schoolId) {
+  const [siswa, mapel, guru, gradeR, entR, schoolR] = await Promise.all([
+    rows('students', '*', schoolId),
+    rows('subjects', '*', schoolId),
+    rows('teachers', '*', schoolId),
+    rows('grades', '*', schoolId),
+    rows('grade_entries', '*', schoolId),
+    supabase.from('schools').select('app_data').eq('id', schoolId).maybeSingle()
+  ]);
+  if (schoolR.error) fail(schoolR.error, 'schools');
+
+  const entByGrade = {};
+  entR.forEach(e => { (entByGrade[e.grade_id] = entByGrade[e.grade_id] || []).push(e); });
+  const entVals = {};
+  Object.keys(entByGrade).forEach(k => {
+    entVals[k] = entByGrade[k].slice().sort((a, b) => a.idx - b.idx).map(e => e.nilai);
+  });
+
+  const kelasR = guru.length
+    ? await supabase.from('teacher_kelas').select('teacher_id, kelas').in('teacher_id', guru.map(g => g.id))
+    : { data: [], error: null };
+  if (kelasR.error) fail(kelasR.error, 'teacher_kelas');
+  const kelasBy = {};
+  (kelasR.data || []).forEach(r => { (kelasBy[r.teacher_id] = kelasBy[r.teacher_id] || []).push(r.kelas); });
+
+  const gurus = guru.map(g => ({
+    ...g, kelas: (kelasBy[g.id] || []).join(','), jenis: g.jenis || 'wali_kelas'
+  }));
+
+  const rata = (type, siswaId, mapelId) => {
+    const g = gradeR.find(x => x.siswa_id === siswaId && x.mapel_id === mapelId && x.jenis === type);
+    if (!g) return 0;
+    return rataOf(entVals[g.id] || []);
+  };
+
+  return { siswa, mapel, guru: gurus, gradeR, entVals, rata, appData: (schoolR.data && schoolR.data.app_data) || {} };
+}
+
+/** Cakupan guru mapel vs wali kelas (dipakai progress & sanitization). */
+function scopeOf(g, siswa, mapel) {
+  if (g.jenis === 'guru_mapel') {
+    return { myMapel: mapel.filter(m => m.id === g.mapel_id), mySiswa: siswa };
+  }
+  const EXCLUDE = ['m1', 'm8'];
+  const myMapel = mapel.filter(m => EXCLUDE.indexOf(m.id) < 0);
+  const kelasArr = g.kelas ? g.kelas.split(',').map(k => k.trim()) : [];
+  const mySiswa = kelasArr.length ? siswa.filter(s => kelasArr.indexOf(s.kelas) >= 0) : [];
+  return { myMapel, mySiswa };
+}
+
+export async function sbMonitoringProgress(schoolId) {
+  const b = await monitoringBase(schoolId);
+  const guruProgress = b.guru.map(g => {
+    const { myMapel, mySiswa } = scopeOf(g, b.siswa, b.mapel);
+    let totalCell = 0, ph = 0, pts = 0, pas = 0;
+    myMapel.forEach(m => mySiswa.forEach(s => {
+      totalCell++;
+      if (b.rata('harian', s.id, m.id) > 0) ph++;
+      if (b.rata('pts', s.id, m.id) > 0) pts++;
+      if (b.rata('pas', s.id, m.id) > 0) pas++;
+    }));
+    const pct = n => totalCell > 0 ? Math.round(n / totalCell * 100) : 0;
+    return {
+      id: g.id, nama: g.nama, jenis: g.jenis,
+      totalSiswa: mySiswa.length, totalMapel: myMapel.length,
+      progressPH: pct(ph), progressPTS: pct(pts), progressPAS: pct(pas)
+    };
+  });
+  return { guruProgress, totalSiswa: b.siswa.length, totalMapel: b.mapel.length };
+}
+
+export async function sbMonitoringSanitization(schoolId) {
+  const b = await monitoringBase(schoolId);
+  const LABEL = { harian: 'Harian', pts: 'PTS', pas: 'PAS' };
+  const alerts = [];
+  b.guru.forEach(g => {
+    const { myMapel, mySiswa } = scopeOf(g, b.siswa, b.mapel);
+    myMapel.forEach(m => mySiswa.forEach(s => {
+      ASSESS.forEach(t => {
+        const gr = b.gradeR.find(x => x.siswa_id === s.id && x.mapel_id === m.id && x.jenis === t);
+        const vals = gr ? (b.entVals[gr.id] || []) : [];
+        const has = vals.length > 0;
+        const base = { guruNama: g.nama, kelas: s.kelas, mapelNama: m.nama, siswaNama: s.nama, jenis: LABEL[t] };
+        if (has) {
+          vals.forEach((v, i) => {
+            if (typeof v === 'number' && (v > 100 || v < 0)) {
+              alerts.push({ ...base, type: 'Nilai tidak valid (>100 atau <0)', detail: 'Nilai ke-' + (i + 1) + ' = ' + v });
+            }
+          });
+        } else {
+          alerts.push({ ...base, type: 'Nilai kosong', detail: 'Belum diinput' });
+        }
+      });
+    }));
+  });
+  return { alerts, total: alerts.length };
+}
+
+export async function sbMonitoringWarning(schoolId) {
+  const b = await monitoringBase(schoolId);
+  const bobot = (b.appData.sekolah && b.appData.sekolah.bobotNilai) || { harian: 50, pts: 30, pas: 20 };
+  const critical = [];
+
+  const getNA = (siswaId, mapelId) => {
+    const totalBobot = (bobot.harian + bobot.pts + bobot.pas) || 100;
+    let sum = 0, w = 0;
+    [['harian', bobot.harian], ['pts', bobot.pts], ['pas', bobot.pas]].forEach(([t, bob]) => {
+      const r = b.rata(t, siswaId, mapelId);
+      if (r > 0) { sum += r * (bob / totalBobot); w++; }
+    });
+    return w > 0 ? Math.round(sum) : 0;
+  };
+
+  b.mapel.forEach(m => {
+    const guruMap = {}, mapelGuruMap = {};
+    b.guru.forEach(g => {
+      if (g.jenis === 'guru_mapel' && g.mapel_id) mapelGuruMap[g.mapel_id] = g;
+      else (g.kelas ? g.kelas.split(',').map(x => x.trim()) : []).forEach(k => { guruMap[k] = g; });
+    });
+
+    b.siswa.forEach(s => {
+      const na = getNA(s.id, m.id);
+      if (na === 0) return;
+      const reasons = [];
+      if (na < m.kkm) reasons.push('NA (' + na + ') < KKM (' + m.kkm + ')');
+
+      const hGrade = b.gradeR.find(x => x.siswa_id === s.id && x.mapel_id === m.id && x.jenis === 'harian');
+      if (hGrade) {
+        const h = b.entVals[hGrade.id] || [];
+        if (h.length >= 2) {
+          const drop = h[0] - h[1];
+          if (drop > 20) reasons.push('PH turun drastis: PH1=' + h[0] + ' → PH2=' + h[1] + ' (turun ' + drop + ' poin)');
+        }
+      }
+
+      if (reasons.length) {
+        const rg = mapelGuruMap[m.id] || guruMap[s.kelas] || '-';
+        critical.push({
+          siswaNama: s.nama, kelas: s.kelas, mapelNama: m.nama,
+          guruNama: (rg && rg.nama) || rg, na, kkm: m.kkm, reasons
+        });
+      }
+    });
+  });
+  return { critical, total: critical.length };
+}

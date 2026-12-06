@@ -1,0 +1,258 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { apiGet, apiPost } from '../api.js';
+import { useApp } from '../App.jsx';
+import { formatDate, KELAS_LIST } from '../helpers.js';
+import { checkReadiness, readinessSummary } from '../lib/readiness.js';
+import Modal from '../components/Modal.jsx';
+
+const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
+const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
+
+// 4 peran di UI (lihat helpers.js ROLES) -> nilai kolom users.role.
+// "Guru Mapel" & "Wali Kelas" sama-sama role='guru' di DB; pembedanya
+// disimpan di users.guru_access.jenis supaya kontrak 13 halaman tidak rusak.
+const UI_ROLE = [
+  { id: 'operator',   label: 'Operator',        role: 'operator' },
+  { id: 'kepsek',     label: 'Kepala Sekolah',  role: 'kepsek' },
+  { id: 'guru_mapel', label: 'Guru Mapel',      role: 'guru', jenis: 'guru_mapel' },
+  { id: 'wali_kelas', label: 'Wali Kelas',      role: 'guru', jenis: 'wali_kelas' }
+];
+const uiRoleLabel = (id) => (UI_ROLE.find(r => r.id === id) || {}).label || id;
+const uiToBackend = (id) => UI_ROLE.find(r => r.id === id) || UI_ROLE[0];
+const backendToUi = (u) => {
+  if (u.role !== 'guru') return u.role;
+  return ((u.guru_access || {}).jenis === 'guru_mapel') ? 'guru_mapel' : 'wali_kelas';
+};
+const EMPTY = { username: '', password: '', display_name: '', role: 'operator', kelas: [], jenis: 'wali_kelas' };
+
+function KelasChecks({ value, onChange }) {
+  const toggle = (k) => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k]);
+  return (
+    <div className="flex flex-wrap gap-2">
+      {KELAS_LIST.map(k => (
+        <label key={k} className="inline-flex items-center gap-1 text-sm">
+          <input type="checkbox" checked={value.includes(k)} onChange={() => toggle(k)} /> Kelas {k}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+export default function Pengguna() {
+  const { data } = useApp();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY);
+
+  // ---- DATA READINESS GATE (AGENTS.md §2.5) ----
+  // Tombol rilis link guru hanya aktif bila Sekolah, Rombel, Siswa,
+  // dan Mapping Guru-Mapel sudah terisi.
+  const readiness = checkReadiness(data);
+
+  // Magic link
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [link, setLink] = useState(null);
+  const [linkError, setLinkError] = useState(null);
+  const [linkLoading, setLinkLoading] = useState(false);
+
+  const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
+
+  const refresh = useCallback(async () => {
+    setError(false);
+    try { setList(await apiGet('/api/users')); }
+    catch (e) { setError(true); }
+  }, []);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  // ---- User CRUD ----
+  const openAdd = () => { setEditing(null); setForm({ ...EMPTY, kelas: [] }); setOpen(true); };
+  const openEdit = (u) => {
+    setEditing(u);
+    const uiRole = backendToUi(u);
+    setForm({
+      username: u.username || '', password: '', display_name: u.display_name || '',
+      role: uiRole, kelas: (u.guru_access && u.guru_access.kelas) || [],
+      jenis: (u.guru_access && u.guru_access.jenis) || 'wali_kelas'
+    });
+    setOpen(true);
+  };
+
+  const simpanBaru = async () => {
+    if (!form.username || !form.password) { showToast('Username dan password harus diisi', 'error'); return; }
+    const def = uiToBackend(form.role);
+    const body = {
+      username: form.username.trim(), password: form.password,
+      display_name: form.display_name.trim() || form.username.trim(),
+      role: def.role
+    };
+    if (def.role === 'guru') body.guru_access = { kelas: form.kelas, jenis: def.jenis };
+    try {
+      const res = await apiPost('/api/users/create', body);
+      if (res.ok) { setOpen(false); await refresh(); showToast('User ditambahkan'); }
+      else showToast(res.error || 'Gagal', 'error');
+    } catch (e) { showToast('Gagal menyimpan', 'error'); }
+  };
+
+  const simpanEdit = async () => {
+    const def = uiToBackend(form.role);
+    const body = { id: editing.id, display_name: form.display_name.trim() || '' };
+    if (form.password) body.password = form.password;
+    if (def.role === 'guru') body.guru_access = { kelas: form.kelas, jenis: def.jenis };
+    try {
+      const res = await apiPost('/api/users/update', body);
+      if (res.ok) { setOpen(false); await refresh(); showToast('User diperbarui'); }
+      else showToast(res.error || 'Gagal', 'error');
+    } catch (e) { showToast('Gagal menyimpan', 'error'); }
+  };
+
+  const nonaktifkan = async (id) => {
+    if (!window.confirm('Nonaktifkan user ini? User tidak bisa login.')) return;
+    try {
+      const res = await apiPost('/api/users/delete', { id });
+      if (res.ok) { await refresh(); showToast('User dinonaktifkan'); }
+      else showToast(res.error || 'Gagal', 'error');
+    } catch (e) { showToast('Gagal', 'error'); }
+  };
+
+  const syncGuruAccounts = async () => {
+    try { const res = await apiPost('/api/sync-guru-accounts'); showToast('Sinkron selesai: ' + (res.created || 0) + ' akun baru'); await refresh(); }
+    catch (e) { showToast('Gagal sinkron', 'error'); }
+  };
+
+  // ---- Magic link guru ----
+  const generateGuruLink = async () => {
+    // DATA READINESS GATE: jangan rilis link bila data belum lengkap.
+    if (!readiness.ready) { showToast(readinessSummary(readiness), 'error'); return; }
+    setLinkOpen(true); setLink(null); setLinkError(null); setLinkLoading(true);
+    try {
+      const res = await apiPost('/api/generate-guru-link');
+      if (res.ok) setLink(res.link); else setLinkError(res.error || 'Gagal membuat link');
+    } catch (e) { setLinkError('Gagal terhubung ke server. Pastikan server berjalan dan Anda sudah login ulang setelah restart.'); }
+    finally { setLinkLoading(false); }
+  };
+
+  const copyGuruLink = async () => {
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); showToast('Link disalin ke clipboard'); }
+    catch (e) { showToast('Gagal menyalin', 'error'); }
+  };
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div className="font-semibold text-slate-800">Manajemen Pengguna</div>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={openAdd} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">+ Tambah User</button>
+          <button
+            onClick={generateGuruLink}
+            disabled={!readiness.ready}
+            title={readiness.ready ? 'Buat link masuk guru' : readinessSummary(readiness)}
+            className={'px-3 py-1.5 text-sm rounded-lg border ' +
+              (readiness.ready
+                ? 'border-slate-200 hover:bg-slate-50'
+                : 'border-slate-200 text-slate-400 cursor-not-allowed bg-slate-50')}>
+            <i className="bx bx-link"></i> Generate Link Guru
+          </button>
+          <button onClick={syncGuruAccounts} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 hover:bg-slate-50">Sinkron Akun Guru</button>
+        </div>
+      </div>
+
+      {/* ---- DATA READINESS GATE: daftar prasyarat rilis link guru ---- */}
+      <div className={'mb-4 rounded-lg border px-3 py-2.5 ' +
+        (readiness.ready ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200')}>
+        <div className="flex items-center justify-between mb-1.5">
+          <span className={'text-xs font-semibold ' + (readiness.ready ? 'text-green-700' : 'text-amber-700')}>
+            {readiness.ready ? '✓ Data siap — link guru dapat dirilis' : 'Kesiapan Data (syarat rilis link guru)'}
+          </span>
+          <span className={'text-xs ' + (readiness.ready ? 'text-green-600' : 'text-amber-600')}>
+            {readiness.checks.filter(c => c.ok).length}/{readiness.checks.length}
+          </span>
+        </div>
+        <ul className="grid gap-1 sm:grid-cols-2">
+          {readiness.checks.map(c => (
+            <li key={c.key} className="flex items-start gap-1.5 text-xs">
+              <span className={c.ok ? 'text-green-600' : 'text-amber-600'}>{c.ok ? '✓' : '○'}</span>
+              <span className={c.ok ? 'text-slate-600' : 'text-amber-800'}>
+                <strong>{c.label}</strong> — {c.detail}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {list === null && !error && <div className="text-center py-5 text-slate-400">Memuat...</div>}
+      {error && <div className="text-center py-8 text-slate-400"><div className="text-2xl mb-2">&#9888;</div><div>Gagal memuat user.</div></div>}
+      {list && list.length === 0 && <div className="text-center py-8 text-slate-400"><div className="text-2xl mb-2">&#9997;</div><div>Belum ada user selain Anda.</div></div>}
+      {list && list.length > 0 && (
+        <div className="overflow-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-slate-500 border-b border-slate-200">
+              <th className="py-2 w-8">No</th><th className="py-2">Username</th><th className="py-2">Nama</th><th className="py-2">Role</th><th className="py-2">Login Terakhir</th><th className="py-2">Status</th><th className="py-2 w-28">Aksi</th>
+            </tr></thead>
+            <tbody>
+              {list.map((u, i) => (
+                <tr key={u.id} className="border-b border-slate-100">
+                  <td className="py-2 text-center">{i + 1}</td>
+                  <td className="py-2">{u.username}</td>
+                  <td className="py-2">{u.display_name || ''}</td>
+                  <td className="py-2"><span className={'px-2 py-0.5 rounded-full text-xs ' + (u.role === 'kepsek' ? 'bg-blue-100 text-blue-700' : u.role === 'guru' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600')}>{uiRoleLabel(backendToUi(u))}</span></td>
+                  <td className="py-2 text-xs text-slate-500">{u.last_login ? formatDate(u.last_login) : '-'}</td>
+                  <td className="py-2">{u.is_active ? <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">Aktif</span> : <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700">Nonaktif</span>}</td>
+                  <td className="py-2 space-x-1">
+                    <button onClick={() => openEdit(u)} className="px-2 py-1 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700">Edit</button>
+                    {!!u.is_active && <button onClick={() => nonaktifkan(u.id)} className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600">Nonaktif</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Form user */}
+      <Modal open={open} title={editing ? 'Edit User' : 'Tambah User'} onClose={() => setOpen(false)}
+        footer={<>
+          <button onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200">Batal</button>
+          <button onClick={editing ? simpanEdit : simpanBaru} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">Simpan</button>
+        </>}>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className={labelCls}>Username</label><input className={inputCls + ' disabled:bg-slate-100'} value={form.username} readOnly={!!editing} onChange={e => setForm({ ...form, username: e.target.value })} /></div>
+          <div><label className={labelCls}>Password</label><input type="password" className={inputCls} placeholder={editing ? '(kosongkan jika tidak diubah)' : 'Min 4 karakter'} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></div>
+          <div><label className={labelCls}>Nama Tampilan</label><input className={inputCls} value={form.display_name} onChange={e => setForm({ ...form, display_name: e.target.value })} /></div>
+          <div><label className={labelCls}>Peran</label>
+            {editing ? (
+              <input className={inputCls + ' disabled:bg-slate-100'} value={uiRoleLabel(form.role)} readOnly />
+            ) : (
+              <select className={inputCls} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+                {UI_ROLE.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+            )}</div>
+          {(form.role === 'guru_mapel' || form.role === 'wali_kelas') && (
+            <div className="col-span-2"><label className={labelCls}>Kelas (centang yang diampu)</label><KelasChecks value={form.kelas} onChange={(kelas) => setForm({ ...form, kelas })} /></div>
+          )}
+        </div>
+      </Modal>
+
+      {/* Magic link */}
+      <Modal open={linkOpen} title={<span><i className="bx bx-link text-blue-600"></i> Link Masuk Guru</span>} onClose={() => setLinkOpen(false)}
+        footer={<>
+          <button onClick={() => setLinkOpen(false)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200">Tutup</button>
+          <button onClick={copyGuruLink} disabled={!link} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"><i className="bx bx-copy"></i> Salin Link</button>
+        </>}>
+        <p className="text-sm text-slate-500 mb-3">Bagikan link ini ke guru-guru. Mereka tinggal klik link, pilih nama, dan langsung masuk tanpa password.</p>
+        {linkLoading && <div className="text-center py-4 text-slate-400">Membuat link...</div>}
+        {linkError && <div className="text-red-500 text-sm">{linkError}</div>}
+        {link && <>
+          <div className="bg-green-50 border border-green-200 rounded-lg p-3 break-all text-xs font-semibold text-green-800">{link}</div>
+          <p className="text-xs text-slate-400 mt-2">Link ini hanya bisa digunakan oleh guru di sekolah ini.</p>
+        </>}
+      </Modal>
+
+      {toast && <div className={'fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow text-sm text-white ' + (toast.type === 'error' ? 'bg-red-500' : 'bg-green-600')}>{toast.msg}</div>}
+    </div>
+  );
+}

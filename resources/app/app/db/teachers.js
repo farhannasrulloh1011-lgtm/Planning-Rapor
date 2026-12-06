@@ -19,9 +19,9 @@ function getTeacherById(id) {
 }
 
 function createTeacher(schoolId, data) {
-  const id = genId();
-  dbRun('INSERT INTO teachers (id, school_id, nama, nip, wali_kelas, jenis, mapel_id) VALUES (?,?,?,?,?,?,?)',
-    [id, schoolId, data.nama || '', data.nip || '', data.waliKelas ? 1 : 0, data.jenis || 'wali_kelas', data.mapelId || '']);
+  const id = data.id || genId();
+  dbRun('INSERT INTO teachers (id, school_id, nama, nip, wali_kelas, jenis, mapel_id, jumlah_siswa) VALUES (?,?,?,?,?,?,?,?)',
+    [id, schoolId, data.nama || '', data.nip || '', data.waliKelas ? 1 : 0, data.jenis || 'wali_kelas', data.mapelId || '', parseInt(data.jumlahSiswa) || 0]);
   if (data.kelas) {
     var kelasArr = String(data.kelas).split(',').map(function(k) { return k.trim(); }).filter(Boolean);
     kelasArr.forEach(function(k) {
@@ -40,6 +40,7 @@ function updateTeacher(id, data) {
   if (data.waliKelas !== undefined) { sets.push('wali_kelas = ?'); params.push(data.waliKelas ? 1 : 0); }
   if (data.jenis !== undefined) { sets.push('jenis = ?'); params.push(data.jenis); }
   if (data.mapelId !== undefined) { sets.push('mapel_id = ?'); params.push(data.mapelId); }
+  if (data.jumlahSiswa !== undefined) { sets.push('jumlah_siswa = ?'); params.push(parseInt(data.jumlahSiswa) || 0); }
   if (!sets.length) return;
   sets.push('updated_at = ?');
   params.push(new Date().toISOString());

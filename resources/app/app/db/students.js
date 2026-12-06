@@ -16,7 +16,7 @@ function getStudentById(id) {
 }
 
 function createStudent(schoolId, data) {
-  const id = genId();
+  const id = data.id || genId();
   dbRun('INSERT INTO students (id, school_id, nama, nis, nisn, kelas, jk, tempat_lahir, tgl_lahir, agama, alamat, ayah, ibu) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [id, schoolId, data.nama || '', data.nis || '', data.nisn || '', data.kelas || '', data.jk || '', data.tempatLahir || '', data.tglLahir || '', data.agama || '', data.alamat || '', data.ayah || '', data.ibu || '']);
   return id;

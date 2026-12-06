@@ -21,3 +21,6 @@ node_modules/
 
 # === Upload user (opsional, bisa di-*keep* jika perlu) ===
 # resources/app/public/uploads/
+
+# === Bahan referensi (file DAPODIK asli — sengaja tidak di-track) ===
+Bahan/

@@ -136,7 +136,7 @@ module.exports = function(app) {
   app.post('/api/save-profile', loginRequired, (req, res) => {
     try {
       var user = res.locals.user;
-      var { nama, npsn, alamat, kepalaSekolah, nip, operatorNama, jabatan, logoSekolah } = req.body || {};
+      var { nama, npsn, alamat, kecamatan, kepalaSekolah, nip, operatorNama, jabatan, logoSekolah } = req.body || {};
       var schoolId = req.session.schoolId;
 
       // Update schools table
@@ -150,6 +150,8 @@ module.exports = function(app) {
       if (nama !== undefined) schoolData.sekolah.nama = nama;
       if (npsn !== undefined) schoolData.sekolah.npsn = npsn;
       if (alamat !== undefined) schoolData.sekolah.alamat = alamat;
+      // kecamatan: dipakai baris judul ekspor DAPODIK (lihat AGENTS.md Fase 3)
+      if (kecamatan !== undefined) schoolData.sekolah.kecamatan = kecamatan;
       if (kepalaSekolah !== undefined) schoolData.sekolah.kepalaSekolah = kepalaSekolah;
       if (nip !== undefined) schoolData.sekolah.nip = nip;
       if (operatorNama !== undefined) schoolData.sekolah.operatorNama = operatorNama;

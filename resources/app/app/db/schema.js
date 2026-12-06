@@ -100,6 +100,7 @@ function createNormalizedTables() {
     wali_kelas INTEGER DEFAULT 0,
     jenis TEXT DEFAULT 'wali_kelas' CHECK(jenis IN ('wali_kelas', 'guru_mapel')),
     mapel_id TEXT DEFAULT '',
+    jumlah_siswa INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   )`);

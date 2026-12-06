@@ -17,8 +17,8 @@ function migrateToNormalized() {
     });
 
     (data.guru || []).forEach(function(g) {
-      dbRun('INSERT OR IGNORE INTO teachers (id, school_id, nama, nip, wali_kelas, jenis, mapel_id) VALUES (?,?,?,?,?,?,?)',
-        [g.id, sid, g.nama || '', g.nip || '', g.waliKelas ? 1 : 0, g.jenis || 'wali_kelas', g.mapelId || '']);
+      dbRun('INSERT OR IGNORE INTO teachers (id, school_id, nama, nip, wali_kelas, jenis, mapel_id, jumlah_siswa) VALUES (?,?,?,?,?,?,?,?)',
+        [g.id, sid, g.nama || '', g.nip || '', g.waliKelas ? 1 : 0, g.jenis || 'wali_kelas', g.mapelId || '', parseInt(g.jumlahSiswa) || 0]);
 
       if (g.kelas) {
         var kelasArr = String(g.kelas).split(',').map(function(k) { return k.trim(); }).filter(Boolean);
