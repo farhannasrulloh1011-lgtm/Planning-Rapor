@@ -458,7 +458,7 @@ export async function sbActivity(schoolId, limit) {
 
 export async function logActivity(schoolId, userId, action, detail) {
   const { error } = await supabase.from('activity_log').insert({
-    id: genId(), school_id: schoolId, user_id: userId || '',
+    id: genId(), school_id: schoolId, user_id: userId || null,
     action, detail: detail || {}
   });
   if (error) fail(error, 'activity_log');
