@@ -64,6 +64,11 @@ async function sbDispatch(method, path, body) {
     case 'POST /api/users/delete':
       return db.sbDeleteUser((await me()).user.school_id, body && body.id, (await me()).user.id);
 
+    case 'POST /api/users/delete-permanent': {
+      const u = (await me()).user;
+      return db.sbHardDeleteUser(u.school_id, body && body.id, u.id);
+    }
+
     case 'POST /api/sync-guru-accounts': {
       const u = (await me()).user;
       return db.sbSyncGuruAccounts(u.school_id, u.id, u.role);

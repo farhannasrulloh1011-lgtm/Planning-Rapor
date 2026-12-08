@@ -545,6 +545,34 @@ export async function sbDeleteUser(schoolId, id, actorId) {
 }
 
 /**
+ * Hapus akun PERMANEN (POST /api/users/delete-permanent) — beda dari
+ * sbDeleteUser di atas yang hanya menonaktifkan (is_active=false).
+ * Baris users benar-benar dihapus; baris teachers tidak ikut terhapus
+ * (teachers.user_id menjadi NULL lewat FK ON DELETE SET NULL).
+ * Pengaman: tidak boleh menghapus akun sendiri, dan tidak boleh
+ * menghapus satu-satunya Operator aktif di sekolah.
+ */
+export async function sbHardDeleteUser(schoolId, id, actorId) {
+  if (!id) throw new Error('ID user diperlukan');
+  if (String(actorId) === String(id)) throw new Error('Tidak dapat menghapus akun yang sedang digunakan');
+  const { data: target, error: tErr } = await supabase.from('users')
+    .select('id, username, display_name, role')
+    .eq('id', id).eq('school_id', schoolId).maybeSingle();
+  if (tErr) fail(tErr, 'users');
+  if (!target) throw new Error('User tidak ditemukan');
+  if (target.role === 'operator') {
+    const { data: ops, error: oErr } = await supabase.from('users')
+      .select('id').eq('school_id', schoolId).eq('role', 'operator').eq('is_active', true);
+    if (oErr) fail(oErr, 'users');
+    if ((ops || []).length <= 1) throw new Error('Tidak dapat menghapus satu-satunya akun Operator');
+  }
+  const { error } = await supabase.from('users').delete().eq('id', id).eq('school_id', schoolId);
+  if (error) fail(error, 'users');
+  await logActivity(schoolId, actorId, 'delete_user_permanent', { id, username: target.username });
+  return { ok: true };
+}
+
+/**
  * Sinkron akun guru (POST /api/sync-guru-accounts) — padanan handler
  * Express: setiap guru yang belum punya akun dibuatkan akun guru.
  * Username-nya dari slug nama guru (mudah diingat, akhiran -2/-3 bila

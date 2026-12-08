@@ -44,13 +44,17 @@ function KelasChecks({ value, onChange }) {
 }
 
 export default function Pengguna() {
-  const { data } = useApp();
+  const { data, user } = useApp();
   const [list, setList] = useState(null);
   const [error, setError] = useState(false);
   const [toast, setToast] = useState(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  // Hapus permanen: user yang akan dihapus + teks verifikasi ketik username
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // ---- DATA READINESS GATE (AGENTS.md §2.5) ----
   // Tombol rilis link guru hanya aktif bila Sekolah, Rombel, Siswa,
@@ -154,6 +158,27 @@ export default function Pengguna() {
     } catch (e) { showToast('Gagal', 'error'); }
   };
 
+  const openHapus = (u) => { setDeleteTarget(u); setDeleteText(''); };
+  const hapusPermanen = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    try {
+      const res = await apiPost('/api/users/delete-permanent', { id: deleteTarget.id });
+      if (res.ok) {
+        const uname = deleteTarget.username;
+        setDeleteTarget(null); setDeleteText('');
+        await refresh();
+        showToast('Akun ' + uname + ' dihapus permanen');
+      } else {
+        showToast(res.error || 'Gagal menghapus', 'error');
+      }
+    } catch (e) {
+      showToast('Gagal menghapus' + (e && e.message ? ': ' + e.message : ''), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const syncGuruAccounts = async () => {
     try { const res = await apiPost('/api/sync-guru-accounts'); showToast('Sinkron selesai: ' + (res.created || 0) + ' akun baru'); await refresh(); }
     catch (e) { showToast('Gagal sinkron' + (e && e.message ? ': ' + e.message : ''), 'error'); }
@@ -227,7 +252,7 @@ export default function Pengguna() {
         <div className="overflow-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-slate-500 border-b border-slate-200">
-              <th className="py-2 w-8">No</th><th className="py-2">Username</th><th className="py-2">Nama</th><th className="py-2">Role</th><th className="py-2">Login Terakhir</th><th className="py-2">Status</th><th className="py-2 w-28">Aksi</th>
+              <th className="py-2 w-8">No</th><th className="py-2">Username</th><th className="py-2">Nama</th><th className="py-2">Role</th><th className="py-2">Login Terakhir</th><th className="py-2">Status</th><th className="py-2 w-40">Aksi</th>
             </tr></thead>
             <tbody>
               {list.map((u, i) => (
@@ -238,9 +263,12 @@ export default function Pengguna() {
                   <td className="py-2"><span className={'px-2 py-0.5 rounded-full text-xs ' + (u.role === 'kepsek' ? 'bg-blue-100 text-blue-700' : u.role === 'guru' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600')}>{uiRoleLabel(effectiveUiRole(u))}</span></td>
                   <td className="py-2 text-xs text-slate-500">{u.last_login ? formatDate(u.last_login) : '-'}</td>
                   <td className="py-2">{u.is_active ? <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">Aktif</span> : <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700">Nonaktif</span>}</td>
-                  <td className="py-2 space-x-1">
+                  <td className="py-2 space-x-1 whitespace-nowrap">
                     <button onClick={() => openEdit(u)} className="px-2 py-1 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700">Edit</button>
                     {!!u.is_active && <button onClick={() => nonaktifkan(u.id)} className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600">Nonaktif</button>}
+                    {authMode === 'supabase' && String(u.id) !== String((user && user.id) || '') && (
+                      <button onClick={() => openHapus(u)} className="px-2 py-1 text-xs rounded-lg bg-red-700 text-white hover:bg-red-800" title="Hapus permanen">Hapus</button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -274,6 +302,30 @@ export default function Pengguna() {
         {editing && authMode === 'supabase' && (
           <p className="text-xs text-slate-400 mt-2">Username bisa diubah — huruf kecil, angka, titik/strip/garis bawah, dan harus unik di sekolah ini.</p>
         )}
+      </Modal>
+
+      {/* Verifikasi hapus permanen */}
+      <Modal open={!!deleteTarget} title="Hapus Akun Permanen" onClose={() => { if (!deleteBusy) setDeleteTarget(null); }}
+        footer={<>
+          <button onClick={() => setDeleteTarget(null)} disabled={deleteBusy} className="px-4 py-2 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60">Batal</button>
+          <button onClick={hapusPermanen}
+            disabled={deleteBusy || !deleteTarget ||
+              deleteText.trim().toLowerCase() !== String(deleteTarget.username || '').toLowerCase()}
+            className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
+            {deleteBusy ? 'Menghapus...' : 'Hapus Permanen'}
+          </button>
+        </>}>
+        {deleteTarget && (<>
+          <p className="text-sm text-slate-600 mb-3">
+            Akun <strong>{deleteTarget.display_name || deleteTarget.username}</strong> (@{deleteTarget.username})
+            akan <span className="text-red-600 font-semibold">dihapus permanen</span> dari Manajemen Pengguna.
+            Tindakan ini tidak dapat dibatalkan. Data guru, siswa, dan nilai tidak ikut terhapus.
+          </p>
+          <label className={labelCls}>Ketik username berikut untuk verifikasi: <strong className="text-slate-800">{deleteTarget.username}</strong></label>
+          <input className={inputCls} value={deleteText} autoFocus
+            onChange={e => setDeleteText(e.target.value)}
+            placeholder={deleteTarget.username} />
+        </>)}
       </Modal>
 
       {/* Magic link */}
