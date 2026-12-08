@@ -166,7 +166,11 @@ export default function Beranda() {
           <p className="text-sm mt-1"><strong>{userNama}</strong> — {jabat}</p>
           {s.alamat && <p className="text-xs text-slate-400 mt-0.5">{s.alamat}{s.kecamatan ? ' — Kec. ' + s.kecamatan : ''}</p>}
         </div>
-        {(isKepsekOps || isGuru) && (
+        {/* Hanya operator/kepsek: tombol ini membuka field profil SEKOLAH
+            (nama, alamat, nama operator, jabatan) yang BERSAMA untuk semua
+            user — dulu guru ikut bisa mengubahnya sehingga nama operator di
+            kartu profil ikut berganti. */}
+        {isKepsekOps && (
           <button onClick={() => setEditProfil(true)}
             className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">
             Edit Profil

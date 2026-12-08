@@ -20,8 +20,12 @@ const JABATAN = ['operator', 'kepala sekolah', 'guru kelas', 'guru mapel'];
  * ekspor DAPODIK (client/src/xlsx.js) sebagai pengganti fallback `alamat`.
  */
 export default function ProfilSekolahModal({ open, onClose }) {
-  const { data, save, notify, username } = useApp();
+  const { data, save, notify, username, role } = useApp();
   const s = data?.sekolah || {};
+  // Perisai (defense-in-depth): field di bawah menulis objek profil SEKOLAH
+  // yang dibaca semua user. Peran guru hanya boleh melihat, bukan mengubah —
+  // kalau tidak, nama operator/jabatan di kartu profil bisa tertimpa oleh guru.
+  const bolehUbah = role === 'operator' || role === 'kepsek';
 
   const [nama, setNama] = useState(s.nama || '');
   const [npsn, setNpsn] = useState(s.npsn || '');
@@ -56,6 +60,7 @@ export default function ProfilSekolahModal({ open, onClose }) {
   };
 
   const simpan = async () => {
+    if (!bolehUbah) return; // perisai: guru tidak boleh menyimpan profil sekolah
     setBusy(true); setMsg(null);
     const form = { nama: nama.trim(), npsn: npsn.trim(), alamat: alamat.trim(),
       kecamatan: kecamatan.trim(), operatorNama: operatorNama.trim(), jabatan,
@@ -82,16 +87,25 @@ export default function ProfilSekolahModal({ open, onClose }) {
     <Modal open={open} title="Profil / Pengaturan" onClose={onClose}
       footer={
         <>
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button>
-          <button onClick={simpan} disabled={busy}
-            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">
-            {busy ? 'Menyimpan...' : 'Simpan'}
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">
+            {bolehUbah ? 'Batal' : 'Tutup'}
           </button>
+          {bolehUbah && (
+            <button onClick={simpan} disabled={busy}
+              className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">
+              {busy ? 'Menyimpan...' : 'Simpan'}
+            </button>
+          )}
         </>
       }>
       {msg && (
         <div className={'mb-4 px-3 py-2 rounded-lg text-sm ' +
           (msg.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700')}>{msg.text}</div>
+      )}
+      {!bolehUbah && (
+        <div className="mb-4 px-3 py-2 rounded-lg text-sm bg-amber-50 text-amber-700">
+          Profil sekolah hanya dapat diubah oleh Operator atau Kepala Sekolah.
+        </div>
       )}
 
       {/* Foto user */}
@@ -104,7 +118,7 @@ export default function ProfilSekolahModal({ open, onClose }) {
           </div>
           <label className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
             Ganti Foto
-            <input type="file" accept="image/*" className="hidden"
+            <input type="file" accept="image/*" className="hidden" disabled={!bolehUbah}
               onChange={e => bacaFile(e.target.files[0], v => { setFoto(v); setMsg(null); })} />
           </label>
           {foto && <button onClick={() => setFoto('')} className="text-xs text-red-500 hover:underline">Hapus</button>}
@@ -121,7 +135,7 @@ export default function ProfilSekolahModal({ open, onClose }) {
           </div>
           <label className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50">
             {logo ? 'Ganti' : 'Unggah'} Logo
-            <input type="file" accept=".png,.svg,image/*" className="hidden"
+            <input type="file" accept=".png,.svg,image/*" className="hidden" disabled={!bolehUbah}
               onChange={e => bacaFile(e.target.files[0], v => { setLogo(v); setMsg(null); }, 2)} />
           </label>
           {logo && <button onClick={() => setLogo('')} className="text-xs text-red-500 hover:underline">Hapus</button>}
@@ -131,28 +145,28 @@ export default function ProfilSekolahModal({ open, onClose }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className={labelCls}>Nama Sekolah</label>
-          <input className={inputCls} value={nama} onChange={e => setNama(e.target.value)} />
+          <input className={inputCls} value={nama} disabled={!bolehUbah} onChange={e => setNama(e.target.value)} />
         </div>
         <div>
           <label className={labelCls}>NPSN</label>
-          <input className={inputCls} value={npsn} onChange={e => setNpsn(e.target.value)} />
+          <input className={inputCls} value={npsn} disabled={!bolehUbah} onChange={e => setNpsn(e.target.value)} />
         </div>
         <div>
           <label className={labelCls}>Kecamatan</label>
-          <input className={inputCls} value={kecamatan} onChange={e => setKecamatan(e.target.value)}
+          <input className={inputCls} value={kecamatan} disabled={!bolehUbah} onChange={e => setKecamatan(e.target.value)}
             placeholder="Contoh: Cisarua" />
         </div>
         <div className="col-span-2">
           <label className={labelCls}>Alamat Sekolah</label>
-          <input className={inputCls} value={alamat} onChange={e => setAlamat(e.target.value)} />
+          <input className={inputCls} value={alamat} disabled={!bolehUbah} onChange={e => setAlamat(e.target.value)} />
         </div>
         <div>
           <label className={labelCls}>Nama User Aplikasi</label>
-          <input className={inputCls} value={operatorNama} onChange={e => setOperatorNama(e.target.value)} />
+          <input className={inputCls} value={operatorNama} disabled={!bolehUbah} onChange={e => setOperatorNama(e.target.value)} />
         </div>
         <div>
           <label className={labelCls}>Jabatan</label>
-          <select className={inputCls} value={jabatan} onChange={e => setJabatan(e.target.value)}>
+          <select className={inputCls} value={jabatan} disabled={!bolehUbah} onChange={e => setJabatan(e.target.value)}>
             {JABATAN.map(j => <option key={j} value={j}>{j.charAt(0).toUpperCase() + j.slice(1)}</option>)}
           </select>
         </div>

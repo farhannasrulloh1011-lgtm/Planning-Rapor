@@ -128,5 +128,9 @@ export async function apiPostJson(path, body) {
 export async function doLogout() {
   clearMe();
   try { await apiPost('/api/logout'); } catch (e) {}
-  window.location.href = '/';
+  // Kembali ke Landing React (/react/), BUKAN ke app lama di '/':
+  // dulu logout mengirim user ke app Express lama sehingga login berikutnya
+  // diam-diam menulis ke database lokal (SQLite), bukan Supabase — dan nama
+  // profil sekolah yang diedit di sana tidak konsisten dengan app baru.
+  window.location.href = '/react/';
 }

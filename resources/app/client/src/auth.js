@@ -131,7 +131,21 @@ export async function fetchMe() {
   if (isSupabaseMode) {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return { user: null, school: null };
-    const user = await sbProfile(data.session);
+    let user = null;
+    try {
+      user = await sbProfile(data.session);
+    } catch (e) {
+      // Sesi basi / baris users hilang (mis. data di-reset, token kedaluwarsa).
+      // Bukannya menampilkan layar error, buang sesi dan kembali ke halaman
+      // masuk supaya user bisa daftar/login lagi. Error jaringan tetap
+      // dilempar agar tidak salah logout saat koneksi putus sesaat.
+      const m = (e && e.message) ? e.message : String(e);
+      if (/belum terdaftar|tidak aktif|JWT|expired|invalid|401/i.test(m)) {
+        try { await supabase.auth.signOut(); } catch (e2) {}
+        return { user: null, school: null };
+      }
+      throw e;
+    }
     const { data: school } = await supabase
       .from('schools').select('id, name, address, kepala_sekolah').eq('id', user.school_id).maybeSingle();
     return { user, school: school || null };
@@ -152,7 +166,8 @@ export async function fetchMe() {
 export async function logout() {
   if (isSupabaseMode) { try { await supabase.auth.signOut(); } catch (e) {} }
   else { try { await apiPost('/api/logout'); } catch (e) {} }
-  window.location.href = '/';
+  // Ke Landing React — jangan ke app lama ('/'), lihat catatan di api.js.
+  window.location.href = '/react/';
 }
 
 /** List guru aktif — dipakai halaman /guru-masuk/:key. */
