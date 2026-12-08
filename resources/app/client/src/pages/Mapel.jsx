@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { genId, findGuruForUser } from '../helpers.js';
+import { genId, findGuruForUser, removeMapelCascade } from '../helpers.js';
 import { downloadTemplateMapel, readRows, parseMapelRows } from '../xlsx.js';
+import Modal from '../components/Modal.jsx';
 
 const inputCls = 'px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
@@ -22,6 +23,10 @@ export default function Mapel() {
   const [gradeB, setGradeB] = useState(String(gt.B));
   const [gradeC, setGradeC] = useState(String(gt.C));
   const [toast, setToast] = useState(null);
+  // Hapus mapel: target + teks verifikasi ketik nama mapel
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
   const total = (parseInt(ph) || 0) + (parseInt(pts) || 0) + (parseInt(pas) || 0);
@@ -65,6 +70,28 @@ export default function Mapel() {
     setData(next); if (await save(next)) showToast('Pengaturan skema penilaian disimpan');
   };
 
+  const jumlahNilaiMapel = (id) =>
+    Object.values(data?.nilai || {}).reduce((n, t) =>
+      n + Object.keys(t || {}).filter(k => k.endsWith('_' + id)).length, 0);
+
+  const hapusMapel = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      const next = removeMapelCascade(data, deleteTarget.id);
+      setData(next);
+      if (await save(next)) {
+        const nama = deleteTarget.nama;
+        setDeleteTarget(null); setDeleteText('');
+        showToast('Mapel "' + nama + '" dihapus');
+      }
+    } catch (e) {
+      showToast('Gagal menghapus mapel' + (e && e.message ? ': ' + e.message : ''), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
@@ -102,7 +129,7 @@ export default function Mapel() {
           <div className="overflow-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-slate-500 border-b border-slate-200">
-                <th className="py-2 w-8">No</th><th className="py-2">Mata Pelajaran</th><th className="py-2 w-16 text-center">KKM</th><th className="py-2 w-16 text-center">Kelompok</th><th className="py-2">Guru Pengampu</th>
+                <th className="py-2 w-8">No</th><th className="py-2">Mata Pelajaran</th><th className="py-2 w-16 text-center">KKM</th><th className="py-2 w-16 text-center">Kelompok</th><th className="py-2">Guru Pengampu</th><th className="py-2 w-24">Aksi</th>
               </tr></thead>
               <tbody>
                 {mapel.map((m, i) => {
@@ -115,6 +142,12 @@ export default function Mapel() {
                       <td className="py-2 text-center"><span className={'px-2 py-0.5 rounded-full text-xs ' + (m.kkm >= 70 ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')}>{m.kkm}</span></td>
                       <td className="py-2 text-center"><span className={'px-2 py-0.5 rounded-full text-xs ' + (klp === 'A' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')} title={KELOMPOK_LABEL[klp] || klp}>{klp}</span></td>
                       <td className="py-2">{g ? g.nama : '-'}</td>
+                      <td className="py-2">
+                        <button onClick={() => { setDeleteTarget(m); setDeleteText(''); }}
+                          className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600" title="Hapus mapel">
+                          Hapus
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -123,6 +156,33 @@ export default function Mapel() {
           </div>
         )}
       </div>
+
+      {/* Verifikasi hapus mapel */}
+      <Modal open={!!deleteTarget} title="Hapus Mata Pelajaran" onClose={() => { if (!deleteBusy) setDeleteTarget(null); }}
+        footer={<>
+          <button onClick={() => setDeleteTarget(null)} disabled={deleteBusy} className="px-4 py-2 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60">Batal</button>
+          <button onClick={hapusMapel}
+            disabled={deleteBusy || !deleteTarget ||
+              deleteText.trim().toLowerCase() !== String(deleteTarget.nama || '').toLowerCase()}
+            className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
+            {deleteBusy ? 'Menghapus...' : 'Hapus Permanen'}
+          </button>
+        </>}>
+        {deleteTarget && (<>
+          <p className="text-sm text-slate-600 mb-3">
+            Mapel <strong>&ldquo;{deleteTarget.nama}&rdquo;</strong> akan
+            <span className="text-red-600 font-semibold"> dihapus permanen</span> dari daftar mata pelajaran.
+            {jumlahNilaiMapel(deleteTarget.id) > 0 && (
+              <> <span className="text-red-600 font-medium">{jumlahNilaiMapel(deleteTarget.id)} entri nilai pada mapel ini (PH/PTS/PAS) ikut terhapus dan tidak dapat dikembalikan.</span></>
+            )}
+            {' '}Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <label className={labelCls}>Ketik nama mapel berikut untuk verifikasi: <strong className="text-slate-800">{deleteTarget.nama}</strong></label>
+          <input className={inputCls + ' w-full'} value={deleteText} autoFocus
+            onChange={e => setDeleteText(e.target.value)}
+            placeholder={deleteTarget.nama} />
+        </>)}
+      </Modal>
 
       {toast && <div className={'fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow text-sm text-white ' + (toast.type === 'error' ? 'bg-red-500' : 'bg-green-600')}>{toast.msg}</div>}
     </div>

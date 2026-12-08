@@ -97,6 +97,28 @@ export function findGuruForUser(guruList, user) {
   return null;
 }
 
+/** Hapus satu mapel dari data beserta entri nilainya (cascade).
+ *  Kunci nilai berbentuk "${siswaId}_${mapelId}", jadi entri yang
+ *  berakhiran "_<mapelId>" dibuang dari semua jenis penilaian.
+ *  Mengembalikan objek data BARU (data asli tidak diubah). */
+export function removeMapelCascade(data, mapelId) {
+  const src = data || {};
+  const id = String(mapelId || '');
+  const nilai = { ...(src.nilai || {}) };
+  Object.keys(nilai).forEach((t) => {
+    if (!nilai[t]) return;
+    nilai[t] = { ...nilai[t] };
+    Object.keys(nilai[t]).forEach((k) => {
+      if (k.endsWith('_' + id)) delete nilai[t][k];
+    });
+  });
+  return {
+    ...src,
+    mapel: (src.mapel || []).filter(m => String(m.id) !== id),
+    nilai
+  };
+}
+
 // Padanan getRataAkhir/getNilai dari vanilla data.js
 export function getNilai(data, type, siswaId, mapelId) {
   const t = (data?.nilai || {})[type] || {};
