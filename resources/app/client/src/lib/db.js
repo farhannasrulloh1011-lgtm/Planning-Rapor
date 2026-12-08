@@ -532,9 +532,12 @@ export async function sbDeleteUser(schoolId, id, actorId) {
 }
 
 /**
- * Sinkron akun guru (POST /api/sync-guru-accounts) — padanan persis
- * handler Express: setiap guru yang belum punya akun dibuatkan username
- * 'guru_<id guru>' dengan guru_access kosong.
+ * Sinkron akun guru (POST /api/sync-guru-accounts) — padanan handler
+ * Express: setiap guru yang belum punya akun dibuatkan username
+ * 'guru_<id guru>'. Bedanya dari versi Express lama: guru_access ikut
+ * membawa jenis & kelas dari baris teachers, supaya label role di
+ * Manajemen Pengguna cocok dengan Data Guru (versi lama mengosongkannya
+ * sehingga semua guru tampil sebagai Wali Kelas).
  *
  * CATATAN JUJUR: sama seperti sbCreateUser di atas, ini hanya menulis
  * baris `users` (belum baris auth.users) — login guru mode Supabase tetap
@@ -545,7 +548,16 @@ export async function sbSyncGuruAccounts(schoolId, actorId, actorRole) {
   if (actorRole && actorRole !== 'operator') {
     throw new Error('Hanya Operator yang boleh sinkronisasi akun guru');
   }
-  const teachers = await rows('teachers', 'id, nama', schoolId);
+  const teachers = await rows('teachers', 'id, nama, jenis', schoolId);
+  if (teachers.length) {
+    // kelas per guru ada di tabel turunan teacher_kelas
+    const { data: tk, error: tkErr } = await supabase.from('teacher_kelas')
+      .select('teacher_id, kelas').in('teacher_id', teachers.map(t => t.id));
+    if (tkErr) fail(tkErr, 'teacher_kelas');
+    const kelasByTeacher = {};
+    (tk || []).forEach(r => { (kelasByTeacher[r.teacher_id] = kelasByTeacher[r.teacher_id] || []).push(r.kelas); });
+    teachers.forEach(t => { t.kelas = kelasByTeacher[t.id] || []; });
+  }
   const { data: existing, error } = await supabase.from('users')
     .select('username').eq('school_id', schoolId);
   if (error) fail(error, 'users');
@@ -555,7 +567,7 @@ export async function sbSyncGuruAccounts(schoolId, actorId, actorRole) {
     const { error: insErr } = await supabase.from('users').insert(plan.map(p => ({
       id: genId(), school_id: schoolId, username: p.username,
       password_hash: null, display_name: p.display_name,
-      role: 'guru', guru_access: { mapel_ids: [], kelas: [] }, is_active: true
+      role: 'guru', guru_access: { mapel_ids: [], kelas: p.kelas, jenis: p.jenis }, is_active: true
     })));
     if (insErr) fail(insErr, 'users sync');
     await logActivity(schoolId, actorId, 'sync_guru_accounts', { created: plan.length });

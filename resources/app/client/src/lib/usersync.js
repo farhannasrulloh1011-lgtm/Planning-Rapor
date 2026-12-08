@@ -11,14 +11,26 @@ export function guruUsername(teacherId) {
   return 'guru_' + String(teacherId);
 }
 
+/** Normalkan kelas guru (array, atau string "1,3" ala data.guru) ke string[]. */
+function normalizeKelas(kelas) {
+  if (Array.isArray(kelas)) return kelas.map(String).map(s => s.trim()).filter(Boolean);
+  if (typeof kelas === 'string') return kelas.split(',').map(s => s.trim()).filter(Boolean);
+  return [];
+}
+
 /**
  * Rencanakan akun guru yang harus dibuat.
  *
- * @param teachers          daftar baris teachers ({id, nama}) satu sekolah
+ * @param teachers          daftar baris teachers ({id, nama, jenis, kelas})
+ *                          satu sekolah; kelas boleh array atau string
+ *                          "1,3" (bentuk data.guru di aplikasi)
  * @param existingUsernames username yang sudah ada (string, atau objek
  *                          {username}) — perbandingan tidak peka huruf besar
- * @returns daftar { teacher_id, username, display_name } yang BELUM punya
- *          akun, unik per username, urutan mengikuti daftar guru.
+ * @returns daftar { teacher_id, username, display_name, jenis, kelas } yang
+ *          BELUM punya akun, unik per username, urutan mengikuti daftar guru.
+ *          jenis/kelas ikut dari baris guru supaya label role di Manajemen
+ *          Pengguna cocok dengan Data Guru (dulu selalu kosong sehingga
+ *          semua guru tampil sebagai Wali Kelas).
  */
 export function planGuruSync(teachers, existingUsernames) {
   const taken = new Set();
@@ -39,7 +51,9 @@ export function planGuruSync(teachers, existingUsernames) {
     out.push({
       teacher_id: String(t.id),
       username,
-      display_name: nama || username
+      display_name: nama || username,
+      jenis: (t && t.jenis === 'guru_mapel') ? 'guru_mapel' : 'wali_kelas',
+      kelas: normalizeKelas(t && t.kelas)
     });
   });
   return out;

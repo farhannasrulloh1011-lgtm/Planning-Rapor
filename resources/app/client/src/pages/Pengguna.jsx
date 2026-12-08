@@ -19,9 +19,13 @@ const UI_ROLE = [
 ];
 const uiRoleLabel = (id) => (UI_ROLE.find(r => r.id === id) || {}).label || id;
 const uiToBackend = (id) => UI_ROLE.find(r => r.id === id) || UI_ROLE[0];
-const backendToUi = (u) => {
+const backendToUi = (u, teacherJenis) => {
   if (u.role !== 'guru') return u.role;
-  return ((u.guru_access || {}).jenis === 'guru_mapel') ? 'guru_mapel' : 'wali_kelas';
+  // Jenis guru diambil dari baris teachers yang terhubung bila ada
+  // (sumber kebenaran yang sama dengan halaman Data Guru); guru_access
+  // hanya cadangan untuk akun yang dibuat manual lewat Tambah User.
+  const jenis = teacherJenis || ((u.guru_access || {}).jenis);
+  return (jenis === 'guru_mapel') ? 'guru_mapel' : 'wali_kelas';
 };
 const EMPTY = { username: '', password: '', display_name: '', role: 'operator', kelas: [], jenis: 'wali_kelas' };
 
@@ -60,6 +64,25 @@ export default function Pengguna() {
 
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
 
+  // Akun guru terhubung ke baris teachers lewat username 'guru_<id guru>'
+  // (konvensi sinkron akun guru). Role/jenis user guru diturunkan dari
+  // baris itu supaya label di sini selalu cocok dengan Data Guru.
+  const guruList = data?.guru || [];
+  const teacherForUser = (u) => {
+    if (!u || u.role !== 'guru') return null;
+    const uname = String(u.username || '').toLowerCase();
+    return guruList.find(g =>
+      ('guru_' + g.id).toLowerCase() === uname || g.userId === u.id || g.user_id === u.id) || null;
+  };
+  const effectiveUiRole = (u) => backendToUi(u, (teacherForUser(u) || {}).jenis);
+  const effectiveKelas = (u) => {
+    const t = teacherForUser(u);
+    if (t && Array.isArray(t.kelas) && t.kelas.length) return t.kelas.map(String);
+    if (t && typeof t.kelas === 'string' && t.kelas.trim())
+      return t.kelas.split(',').map(s => s.trim()).filter(Boolean);
+    return (u.guru_access && u.guru_access.kelas) || [];
+  };
+
   const refresh = useCallback(async () => {
     setError(false);
     try { setList(await apiGet('/api/users')); }
@@ -72,11 +95,11 @@ export default function Pengguna() {
   const openAdd = () => { setEditing(null); setForm({ ...EMPTY, kelas: [] }); setOpen(true); };
   const openEdit = (u) => {
     setEditing(u);
-    const uiRole = backendToUi(u);
+    const uiRole = effectiveUiRole(u);
     setForm({
       username: u.username || '', password: '', display_name: u.display_name || '',
-      role: uiRole, kelas: (u.guru_access && u.guru_access.kelas) || [],
-      jenis: (u.guru_access && u.guru_access.jenis) || 'wali_kelas'
+      role: uiRole, kelas: effectiveKelas(u),
+      jenis: uiRole === 'guru_mapel' ? 'guru_mapel' : 'wali_kelas'
     });
     setOpen(true);
   };
@@ -199,7 +222,7 @@ export default function Pengguna() {
                   <td className="py-2 text-center">{i + 1}</td>
                   <td className="py-2">{u.username}</td>
                   <td className="py-2">{u.display_name || ''}</td>
-                  <td className="py-2"><span className={'px-2 py-0.5 rounded-full text-xs ' + (u.role === 'kepsek' ? 'bg-blue-100 text-blue-700' : u.role === 'guru' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600')}>{uiRoleLabel(backendToUi(u))}</span></td>
+                  <td className="py-2"><span className={'px-2 py-0.5 rounded-full text-xs ' + (u.role === 'kepsek' ? 'bg-blue-100 text-blue-700' : u.role === 'guru' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600')}>{uiRoleLabel(effectiveUiRole(u))}</span></td>
                   <td className="py-2 text-xs text-slate-500">{u.last_login ? formatDate(u.last_login) : '-'}</td>
                   <td className="py-2">{u.is_active ? <span className="px-2 py-0.5 rounded-full text-xs bg-green-100 text-green-700">Aktif</span> : <span className="px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700">Nonaktif</span>}</td>
                   <td className="py-2 space-x-1">
