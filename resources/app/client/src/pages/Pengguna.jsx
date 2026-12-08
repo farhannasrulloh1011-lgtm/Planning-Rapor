@@ -56,9 +56,11 @@ export default function Pengguna() {
   const [deleteText, setDeleteText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  // ---- DATA READINESS GATE (AGENTS.md §2.5) ----
-  // Tombol rilis link guru hanya aktif bila Sekolah, Rombel, Siswa,
-  // dan Mapping Guru-Mapel sudah terisi.
+  // ---- PANEL KESIAPAN DATA (informasi progres, BUKAN gerbang) ----
+  // Aturannya dihitung checkReadiness() (Sekolah, Rombel, Siswa,
+  // Mapping Guru-Mapel), tetapi link guru kini boleh dibuat kapan saja
+  // — keputusan pengguna agar aktivasi akun guru tidak menunggu data
+  // lengkap. Panel ini tinggal penunjuk progres pengisian data.
   const readiness = checkReadiness(data);
 
   // Magic link
@@ -186,8 +188,9 @@ export default function Pengguna() {
 
   // ---- Magic link guru ----
   const generateGuruLink = async () => {
-    // DATA READINESS GATE: jangan rilis link bila data belum lengkap.
-    if (!readiness.ready) { showToast(readinessSummary(readiness), 'error'); return; }
+    // Link boleh dibuat kapan saja (keputusan pengguna): panel kesiapan
+    // data hanya informasi. Aktivasi akun guru lewat link ini tidak
+    // menunggu data Sekolah/Rombel/Siswa/Mapping lengkap.
     setLinkOpen(true); setLink(null); setLinkError(null); setLinkLoading(true);
     try {
       const res = await apiPost('/api/generate-guru-link');
@@ -210,29 +213,28 @@ export default function Pengguna() {
           <button onClick={openAdd} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">+ Tambah User</button>
           <button
             onClick={generateGuruLink}
-            disabled={!readiness.ready}
-            title={readiness.ready ? 'Buat link masuk guru' : readinessSummary(readiness)}
-            className={'px-3 py-1.5 text-sm rounded-lg border ' +
-              (readiness.ready
-                ? 'border-slate-200 hover:bg-slate-50'
-                : 'border-slate-200 text-slate-400 cursor-not-allowed bg-slate-50')}>
+            title={readiness.ready ? 'Buat link masuk/aktivasi guru' : readinessSummary(readiness) + ' Link tetap bisa dibuat untuk aktivasi akun guru.'}
+            className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 hover:bg-slate-50">
             <i className="bx bx-link"></i> Generate Link Guru
           </button>
           <button onClick={syncGuruAccounts} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 hover:bg-slate-50">Sinkron Akun Guru</button>
         </div>
       </div>
 
-      {/* ---- DATA READINESS GATE: daftar prasyarat rilis link guru ---- */}
+      {/* ---- PANEL KESIAPAN DATA (informasi progres; bukan syarat link) ---- */}
       <div className={'mb-4 rounded-lg border px-3 py-2.5 ' +
         (readiness.ready ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200')}>
         <div className="flex items-center justify-between mb-1.5">
           <span className={'text-xs font-semibold ' + (readiness.ready ? 'text-green-700' : 'text-amber-700')}>
-            {readiness.ready ? '✓ Data siap — link guru dapat dirilis' : 'Kesiapan Data (syarat rilis link guru)'}
+            {readiness.ready ? '✓ Data siap' : 'Kesiapan Data'}
           </span>
           <span className={'text-xs ' + (readiness.ready ? 'text-green-600' : 'text-amber-600')}>
             {readiness.checks.filter(c => c.ok).length}/{readiness.checks.length}
           </span>
         </div>
+        <p className="text-xs text-slate-500 mb-1.5">
+          Panel ini hanya informasi progres pengisian data — link guru tetap dapat dibuat kapan saja, misalnya untuk aktivasi akun guru sebelum data lengkap.
+        </p>
         <ul className="grid gap-1 sm:grid-cols-2">
           {readiness.checks.map(c => (
             <li key={c.key} className="flex items-start gap-1.5 text-xs">
