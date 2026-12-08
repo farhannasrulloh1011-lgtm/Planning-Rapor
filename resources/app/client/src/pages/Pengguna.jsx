@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { apiGet, apiPost } from '../api.js';
 import { useApp } from '../App.jsx';
 import { formatDate, KELAS_LIST } from '../helpers.js';
+import { authMode } from '../auth.js';
 import { checkReadiness, readinessSummary } from '../lib/readiness.js';
 import Modal from '../components/Modal.jsx';
 
@@ -72,7 +73,10 @@ export default function Pengguna() {
     if (!u || u.role !== 'guru') return null;
     const uname = String(u.username || '').toLowerCase();
     return guruList.find(g =>
-      ('guru_' + g.id).toLowerCase() === uname || g.userId === u.id || g.user_id === u.id) || null;
+      ('guru_' + g.id).toLowerCase() === uname ||
+      ((((u.guru_access || {}).teacher_id) || '') !== '' &&
+        String((u.guru_access || {}).teacher_id) === String(g.id)) ||
+      g.userId === u.id || g.user_id === u.id) || null;
   };
   const effectiveUiRole = (u) => backendToUi(u, (teacherForUser(u) || {}).jenis);
   const effectiveKelas = (u) => {
@@ -82,6 +86,9 @@ export default function Pengguna() {
       return t.kelas.split(',').map(s => s.trim()).filter(Boolean);
     return (u.guru_access && u.guru_access.kelas) || [];
   };
+  // Username hanya bisa diganti di mode Supabase (handler Express tidak
+  // menerima perubahan username); mode Express tetap read-only saat edit.
+  const usernameReadOnly = !!editing && authMode !== 'supabase';
 
   const refresh = useCallback(async () => {
     setError(false);
@@ -121,10 +128,16 @@ export default function Pengguna() {
   };
 
   const simpanEdit = async () => {
+    if (!form.username.trim()) { showToast('Username harus diisi', 'error'); return; }
     const def = uiToBackend(form.role);
-    const body = { id: editing.id, display_name: form.display_name.trim() || '' };
+    const body = { id: editing.id, username: form.username.trim().toLowerCase(), display_name: form.display_name.trim() || '' };
     if (form.password) body.password = form.password;
-    if (def.role === 'guru') body.guru_access = { kelas: form.kelas, jenis: def.jenis };
+    if (def.role === 'guru') {
+      // Pertahankan penghubung ke baris teachers (teacher_id) agar akun
+      // tetap terhubung ke Data Guru walau username-nya diganti.
+      const linked = teacherForUser(editing);
+      body.guru_access = { kelas: form.kelas, jenis: def.jenis, ...(linked ? { teacher_id: linked.id } : {}) };
+    }
     try {
       const res = await apiPost('/api/users/update', body);
       if (res.ok) { setOpen(false); await refresh(); showToast('User diperbarui'); }
@@ -243,7 +256,7 @@ export default function Pengguna() {
           <button onClick={editing ? simpanEdit : simpanBaru} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">Simpan</button>
         </>}>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className={labelCls}>Username</label><input className={inputCls + ' disabled:bg-slate-100'} value={form.username} readOnly={!!editing} onChange={e => setForm({ ...form, username: e.target.value })} /></div>
+          <div><label className={labelCls}>Username</label><input className={inputCls + ' disabled:bg-slate-100'} value={form.username} readOnly={usernameReadOnly} onChange={e => setForm({ ...form, username: e.target.value })} /></div>
           <div><label className={labelCls}>Password</label><input type="password" className={inputCls} placeholder={editing ? '(kosongkan jika tidak diubah)' : 'Min 4 karakter'} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></div>
           <div><label className={labelCls}>Nama Tampilan</label><input className={inputCls} value={form.display_name} onChange={e => setForm({ ...form, display_name: e.target.value })} /></div>
           <div><label className={labelCls}>Peran</label>
@@ -258,6 +271,9 @@ export default function Pengguna() {
             <div className="col-span-2"><label className={labelCls}>Kelas (centang yang diampu)</label><KelasChecks value={form.kelas} onChange={(kelas) => setForm({ ...form, kelas })} /></div>
           )}
         </div>
+        {editing && authMode === 'supabase' && (
+          <p className="text-xs text-slate-400 mt-2">Username bisa diubah — huruf kecil, angka, titik/strip/garis bawah, dan harus unik di sekolah ini.</p>
+        )}
       </Modal>
 
       {/* Magic link */}

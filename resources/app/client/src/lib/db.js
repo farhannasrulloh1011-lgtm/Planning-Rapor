@@ -506,9 +506,21 @@ export async function sbCreateUser(schoolId, body, actorId) {
 }
 
 export async function sbUpdateUser(schoolId, body, actorId) {
-  const { id, display_name, role, guru_access, is_active } = body || {};
+  const { id, username, display_name, role, guru_access, is_active } = body || {};
   if (!id) throw new Error('ID user diperlukan');
   const patch = {};
+  if (username !== undefined) {
+    const uname = String(username || '').trim().toLowerCase();
+    if (!uname) throw new Error('Username harus diisi');
+    if (!/^[a-z0-9._-]+$/.test(uname)) {
+      throw new Error('Username hanya boleh huruf kecil, angka, titik, strip, atau garis bawah');
+    }
+    const { data: dup, error: dupErr } = await supabase.from('users')
+      .select('id').eq('school_id', schoolId).eq('username', uname).maybeSingle();
+    if (dupErr) fail(dupErr, 'users');
+    if (dup && String(dup.id) !== String(id)) throw new Error('Username sudah digunakan');
+    patch.username = uname;
+  }
   if (display_name !== undefined) patch.display_name = display_name;
   if (role !== undefined) patch.role = role;
   if (guru_access !== undefined) patch.guru_access = guru_access;
@@ -518,7 +530,8 @@ export async function sbUpdateUser(schoolId, body, actorId) {
       .eq('id', id).eq('school_id', schoolId);
     if (error) fail(error, 'users');
   }
-  await logActivity(schoolId, actorId, 'update_user', { id });
+  await logActivity(schoolId, actorId, 'update_user',
+    patch.username ? { id, username: patch.username } : { id });
   return { ok: true };
 }
 
@@ -533,11 +546,14 @@ export async function sbDeleteUser(schoolId, id, actorId) {
 
 /**
  * Sinkron akun guru (POST /api/sync-guru-accounts) — padanan handler
- * Express: setiap guru yang belum punya akun dibuatkan username
- * 'guru_<id guru>'. Bedanya dari versi Express lama: guru_access ikut
- * membawa jenis & kelas dari baris teachers, supaya label role di
- * Manajemen Pengguna cocok dengan Data Guru (versi lama mengosongkannya
- * sehingga semua guru tampil sebagai Wali Kelas).
+ * Express: setiap guru yang belum punya akun dibuatkan akun guru.
+ * Username-nya dari slug nama guru (mudah diingat, akhiran -2/-3 bila
+ * bentrok; lihat lib/usersync.js), dan guru_access ikut membawa jenis,
+ * kelas, dan teacher_id dari baris teachers — supaya label role di
+ * Manajemen Pengguna cocok dengan Data Guru dan hubungan akun↔guru
+ * tidak putus bila username diganti manual lewat Edit User.
+ * Akun sinkron format lama ('guru_<id guru>') tetap dikenali sebagai
+ * sudah tersinkron dan tidak dibuatkan duplikat.
  *
  * CATATAN JUJUR: sama seperti sbCreateUser di atas, ini hanya menulis
  * baris `users` (belum baris auth.users) — login guru mode Supabase tetap
@@ -548,7 +564,7 @@ export async function sbSyncGuruAccounts(schoolId, actorId, actorRole) {
   if (actorRole && actorRole !== 'operator') {
     throw new Error('Hanya Operator yang boleh sinkronisasi akun guru');
   }
-  const teachers = await rows('teachers', 'id, nama, jenis', schoolId);
+  const teachers = await rows('teachers', 'id, nama, jenis, user_id', schoolId);
   if (teachers.length) {
     // kelas per guru ada di tabel turunan teacher_kelas
     const { data: tk, error: tkErr } = await supabase.from('teacher_kelas')
@@ -559,15 +575,15 @@ export async function sbSyncGuruAccounts(schoolId, actorId, actorRole) {
     teachers.forEach(t => { t.kelas = kelasByTeacher[t.id] || []; });
   }
   const { data: existing, error } = await supabase.from('users')
-    .select('username').eq('school_id', schoolId);
+    .select('id, username, guru_access').eq('school_id', schoolId);
   if (error) fail(error, 'users');
 
-  const plan = planGuruSync(teachers, (existing || []).map(u => u.username));
+  const plan = planGuruSync(teachers, existing || []);
   if (plan.length) {
     const { error: insErr } = await supabase.from('users').insert(plan.map(p => ({
       id: genId(), school_id: schoolId, username: p.username,
       password_hash: null, display_name: p.display_name,
-      role: 'guru', guru_access: { mapel_ids: [], kelas: p.kelas, jenis: p.jenis }, is_active: true
+      role: 'guru', guru_access: { mapel_ids: [], kelas: p.kelas, jenis: p.jenis, teacher_id: p.teacher_id }, is_active: true
     })));
     if (insErr) fail(insErr, 'users sync');
     await logActivity(schoolId, actorId, 'sync_guru_accounts', { created: plan.length });
