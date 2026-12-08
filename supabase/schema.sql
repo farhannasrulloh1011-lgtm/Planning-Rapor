@@ -273,10 +273,17 @@ BEGIN
 END;
 $$;
 
+-- Catatan: 'users' SENGAJA tidak ikut — tabel users tidak punya kolom
+-- updated_at (paritas Express). Dulu 'users' masuk daftar ini sehingga SETIAP
+-- UPDATE baris users gagal: 42703 record "new" has no field "updated_at"
+-- (terbukti saat uji probe 2026-12-08: edit profil, edit/hapus user Pengguna
+-- semua gagal di langkah update display_name/is_active).
+DROP TRIGGER IF EXISTS trg_users_updated_at ON public.users;
+
 DO $$
 DECLARE t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['schools', 'users', 'students', 'teachers', 'subjects', 'grades', 'extracurriculars']
+  FOREACH t IN ARRAY ARRAY['schools', 'students', 'teachers', 'subjects', 'grades', 'extracurriculars']
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS trg_%s_updated_at ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER trg_%s_updated_at BEFORE UPDATE ON public.%s FOR EACH ROW EXECUTE FUNCTION public.app_set_updated_at()', t, t);
