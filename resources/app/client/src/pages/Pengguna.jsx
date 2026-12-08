@@ -120,7 +120,7 @@ export default function Pengguna() {
 
   const syncGuruAccounts = async () => {
     try { const res = await apiPost('/api/sync-guru-accounts'); showToast('Sinkron selesai: ' + (res.created || 0) + ' akun baru'); await refresh(); }
-    catch (e) { showToast('Gagal sinkron', 'error'); }
+    catch (e) { showToast('Gagal sinkron' + (e && e.message ? ': ' + e.message : ''), 'error'); }
   };
 
   // ---- Magic link guru ----

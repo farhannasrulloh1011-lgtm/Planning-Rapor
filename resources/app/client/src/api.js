@@ -8,7 +8,7 @@
 // apiGet('/api/data') / apiPost('/api/save', ...) — hanya lapisan ini yang
 // berganti. Bentuk objek yang dikembalikan disamakan persis oleh lib/db.js.
 // ============================================================================
-import { isSupabaseMode } from './lib/supabase.js';
+import { supabase, isSupabaseMode } from './lib/supabase.js';
 import * as db from './lib/db.js';
 
 // Cache "siapa saya" supaya tidak query `users`+`schools` berulang kali.
@@ -31,7 +31,7 @@ async function me() {
 
 /** true kalau path ini punya padanan Supabase. */
 function isDataPath(path) {
-  return /^\/api\/(me|data|save|deadlines|activity|users|guru-login-list|save-profile|generate-guru-link|monitoring\/)/.test(path);
+  return /^\/api\/(me|data|save|deadlines|activity|users|sync-guru-accounts|guru-login-list|save-profile|generate-guru-link|monitoring\/)/.test(path);
 }
 
 const PUBLIC = ['/api/guru-login-list'];
@@ -63,6 +63,11 @@ async function sbDispatch(method, path, body) {
       return db.sbUpdateUser((await me()).user.school_id, body, (await me()).user.id);
     case 'POST /api/users/delete':
       return db.sbDeleteUser((await me()).user.school_id, body && body.id, (await me()).user.id);
+
+    case 'POST /api/sync-guru-accounts': {
+      const u = (await me()).user;
+      return db.sbSyncGuruAccounts(u.school_id, u.id, u.role);
+    }
 
     case 'POST /api/generate-guru-link':
       return db.sbGenerateGuruLink((await me()).user.school_id, (await me()).user.id);
@@ -127,7 +132,18 @@ export async function apiPostJson(path, body) {
 
 export async function doLogout() {
   clearMe();
-  try { await apiPost('/api/logout'); } catch (e) {}
+  if (isSupabaseMode) {
+    // WAJIB signOut Supabase: sesi aplikasi hidup di Supabase Auth, bukan
+    // cookie Express. Versi lama hanya memanggil POST /api/logout (Express)
+    // yang tidak punya sesi sehingga gagal diam-diam — setelah diarahkan ke
+    // /react/, sesi Supabase yang masih hidup membaca user lama dan dashboard
+    // terbuka lagi ("tidak bisa keluar"). scope:'local' = jaring pengaman
+    // bila panggilan jaringan ke server auth gagal.
+    try { await supabase.auth.signOut(); }
+    catch (e) { try { await supabase.auth.signOut({ scope: 'local' }); } catch (e2) {} }
+  } else {
+    try { await apiPost('/api/logout'); } catch (e) {}
+  }
   // Kembali ke Landing React (/react/), BUKAN ke app lama di '/':
   // dulu logout mengirim user ke app Express lama sehingga login berikutnya
   // diam-diam menulis ke database lokal (SQLite), bukan Supabase — dan nama

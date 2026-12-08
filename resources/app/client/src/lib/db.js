@@ -20,6 +20,7 @@
 // ============================================================================
 import { supabase } from './supabase.js';
 import { genId, defaultData } from '../helpers.js';
+import { planGuruSync } from './usersync.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
 const CHUNK = 500; // batas baris per request Supabase/PostgREST
@@ -528,6 +529,38 @@ export async function sbDeleteUser(schoolId, id, actorId) {
   if (error) fail(error, 'users');
   await logActivity(schoolId, actorId, 'delete_user', { id });
   return { ok: true };
+}
+
+/**
+ * Sinkron akun guru (POST /api/sync-guru-accounts) — padanan persis
+ * handler Express: setiap guru yang belum punya akun dibuatkan username
+ * 'guru_<id guru>' dengan guru_access kosong.
+ *
+ * CATATAN JUJUR: sama seperti sbCreateUser di atas, ini hanya menulis
+ * baris `users` (belum baris auth.users) — login guru mode Supabase tetap
+ * menunggu keputusan Edge Function/Fase 4. Yang diperbaiki di sini adalah
+ * tombolnya tidak lagi jatuh ke server Express tanpa sesi.
+ */
+export async function sbSyncGuruAccounts(schoolId, actorId, actorRole) {
+  if (actorRole && actorRole !== 'operator') {
+    throw new Error('Hanya Operator yang boleh sinkronisasi akun guru');
+  }
+  const teachers = await rows('teachers', 'id, nama', schoolId);
+  const { data: existing, error } = await supabase.from('users')
+    .select('username').eq('school_id', schoolId);
+  if (error) fail(error, 'users');
+
+  const plan = planGuruSync(teachers, (existing || []).map(u => u.username));
+  if (plan.length) {
+    const { error: insErr } = await supabase.from('users').insert(plan.map(p => ({
+      id: genId(), school_id: schoolId, username: p.username,
+      password_hash: null, display_name: p.display_name,
+      role: 'guru', guru_access: { mapel_ids: [], kelas: [] }, is_active: true
+    })));
+    if (insErr) fail(insErr, 'users sync');
+    await logActivity(schoolId, actorId, 'sync_guru_accounts', { created: plan.length });
+  }
+  return { ok: true, created: plan.length };
 }
 
 // ===========================================================================

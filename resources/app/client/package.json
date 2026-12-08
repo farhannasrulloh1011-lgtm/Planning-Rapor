@@ -10,7 +10,8 @@
     "test:xlsx": "node test_dapodik.mjs",
     "test:readiness": "node test_readiness.mjs",
     "test:peta": "node test_peta.mjs",
-    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs"
+    "test:usersync": "node test_usersync.mjs",
+    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
