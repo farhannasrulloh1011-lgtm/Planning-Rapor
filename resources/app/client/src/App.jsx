@@ -8,6 +8,7 @@ import Activity from './pages/Activity.jsx';
 import Deadlines from './pages/Deadlines.jsx';
 import Guru from './pages/Guru.jsx';
 import Mapel from './pages/Mapel.jsx';
+import PetaMapel from './pages/PetaMapel.jsx';
 import Pengguna from './pages/Pengguna.jsx';
 import GuruMapel from './pages/GuruMapel.jsx';
 import Siswa from './pages/Siswa.jsx';
@@ -33,6 +34,7 @@ const REACT_PAGES = {
   deadlines: Deadlines,
   guru: Guru,
   mapel: Mapel,
+  peta_mapel: PetaMapel,
   pengguna: Pengguna,
   guru_mapel: GuruMapel,
   siswa: Siswa,

@@ -21,7 +21,7 @@ export function defaultData(schoolName = 'SD NEGERI', operatorNama = '') {
   return {
     sekolah: {
       nama: schoolName || 'SD NEGERI', npsn: '', alamat: '', kepalaSekolah: '', nip: '',
-      operatorNama: operatorNama || '', jabatan: 'operator', operatorFoto: '',
+      operatorNama: operatorNama || '', jabatan: 'operator', operatorFoto: '', petaMapel: {},
       bobotNilai: { harian: 50, pts: 30, pas: 20 }, gradeThreshold: { A: 86, B: 70, C: 60 }
     },
     siswa: [], guru: [],
