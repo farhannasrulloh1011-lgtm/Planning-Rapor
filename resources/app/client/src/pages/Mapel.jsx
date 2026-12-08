@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { genId } from '../helpers.js';
+import { genId, findGuruForUser } from '../helpers.js';
 import { downloadTemplateMapel, readRows, parseMapelRows } from '../xlsx.js';
 
 const inputCls = 'px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
@@ -8,7 +8,7 @@ const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
 const KELOMPOK_LABEL = { A: 'Muatan Nasional', B: 'Muatan Lokal', C: 'Peminatan' };
 
 export default function Mapel() {
-  const { data, setData, save, role, username } = useApp();
+  const { data, setData, save, role, username, user } = useApp();
   const sekolah = data?.sekolah || {};
   const mapel = data?.mapel || [];
   const guru = data?.guru || [];
@@ -35,7 +35,7 @@ export default function Mapel() {
       const rows = await readRows(f);
       const parsed = parseMapelRows(rows);
       if (!parsed.length) { showToast('Tidak ada data mapel valid', 'error'); return; }
-      const guruId = role === 'guru' ? (username || '').replace('guru_', '') : null;
+      const guruId = role === 'guru' ? (findGuruForUser(guru, user)?.id || (username || '').replace('guru_', '')) : null;
       let newMapel = [...mapel];
       parsed.forEach(({ nama, kkm, kelompok }) => {
         const exists = newMapel.find(m => (m.nama || '').toLowerCase() === nama.toLowerCase());

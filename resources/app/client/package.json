@@ -11,7 +11,8 @@
     "test:readiness": "node test_readiness.mjs",
     "test:peta": "node test_peta.mjs",
     "test:usersync": "node test_usersync.mjs",
-    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs"
+    "test:guru": "node test_guru.mjs",
+    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useApp } from '../App.jsx';
 import { apiGet } from '../api.js';
-import { KELAS_LIST, ASSESS_TYPES } from '../helpers.js';
+import { KELAS_LIST, ASSESS_TYPES, findGuruForUser } from '../helpers.js';
 import ProfilSekolahModal from '../components/ProfilSekolahModal.jsx';
 
 const CLASS_COLORS = ['#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#f97316'];
@@ -83,7 +83,7 @@ function Sanitizer() {
 }
 
 export default function Beranda() {
-  const { data, role, username, displayName, guruAccess, schoolName } = useApp();
+  const { data, role, username, displayName, guruAccess, schoolName, user } = useApp();
   const [monitoring, setMonitoring] = useState(null);
   const [editProfil, setEditProfil] = useState(false);
 
@@ -103,8 +103,7 @@ export default function Beranda() {
   useEffect(() => { if (isKepsekOps) refreshMonitoring(); }, [isKepsekOps, refreshMonitoring]);
 
   // ---- Turunan sesuai logic vanilla renderBeranda ----
-  const guruId = (username || '').replace('guru_', '');
-  const currentGuru = guru.find(g => g.id === guruId) || null;
+  const currentGuru = findGuruForUser(guru, user);
   const getMapel = (id) => mapel.find(m => m.id === id);
 
   let filteredSiswa = siswa;

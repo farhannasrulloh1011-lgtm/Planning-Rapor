@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
-import { genId, getRataAkhir } from '../helpers.js';
+import { genId, getRataAkhir, findGuruForUser } from '../helpers.js';
 import { downloadTemplateMapel, readRows, parseMapelRows } from '../xlsx.js';
 import Modal from '../components/Modal.jsx';
 
@@ -10,7 +10,7 @@ const EXCLUDE_IDS = ['m1', 'm8']; // Wali Kelas: semua mapel KECUALI PAIBP(m1) &
 const progressColor = (v) => v >= 90 ? '#16a34a' : v >= 1 ? '#f59e0b' : '#dc2626';
 
 export default function GuruMapel() {
-  const { data, setData, save, username, navigate } = useApp();
+  const { data, setData, save, username, navigate, user } = useApp();
   const guru = data?.guru || [];
   const mapel = data?.mapel || [];
   const siswa = data?.siswa || [];
@@ -23,8 +23,8 @@ export default function GuruMapel() {
 
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
 
-  const guruId = (username || '').replace('guru_', '');
-  const currentGuru = guru.find(g => g.id === guruId) || null;
+  const currentGuru = findGuruForUser(guru, user);
+  const guruId = currentGuru ? String(currentGuru.id) : (username || '').replace('guru_', '');
   const isGuruMapel = currentGuru && currentGuru.jenis === 'guru_mapel';
 
   // Import Excel/CSV mapel (padanan confirmImportMapel vanilla guru-mapel.js)
@@ -50,7 +50,7 @@ export default function GuruMapel() {
   // ---- Progress kinerja (renderGuruProgress) ----
   const progress = useMemo(() => {
     let myMapels, mySiswa;
-    if (isGuruMapel) { myMapels = mapel.filter(m => m.id === currentGuru.mapelId); mySiswa = siswa; }
+    if (isGuruMapel) { myMapels = mapel.filter(m => m.id === currentGuru.mapelId || m.guruId === guruId); mySiswa = siswa; }
     else {
       myMapels = mapel.filter(m => !EXCLUDE_IDS.includes(m.id));
       const kelasArr = currentGuru?.kelas ? currentGuru.kelas.split(',').map(k => k.trim()) : [];
@@ -76,7 +76,7 @@ export default function GuruMapel() {
 
   // ---- Mapel table (renderGuruMapelTable) ----
   const list = useMemo(() => {
-    if (isGuruMapel) return mapel.filter(m => m.id === currentGuru.mapelId);
+    if (isGuruMapel) return mapel.filter(m => m.id === currentGuru.mapelId || m.guruId === guruId);
     return mapel.filter(m => m.guruId === guruId);
   }, [mapel, isGuruMapel, currentGuru, guruId]);
 

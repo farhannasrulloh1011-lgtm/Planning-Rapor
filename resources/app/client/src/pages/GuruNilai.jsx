@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
 import {
-  KELAS_LIST, ASSESS_LABELS, getNilai, getRataAkhir, getGrade, getNilaiAkhirSimulasi, hasRemedial
+  KELAS_LIST, ASSESS_LABELS, getNilai, getRataAkhir, getGrade, getNilaiAkhirSimulasi, hasRemedial, findGuruForUser
 } from '../helpers.js';
 import { downloadXlsx, readRows, downloadTemplateNilai, parseNilaiRows } from '../xlsx.js';
 
@@ -17,14 +17,14 @@ function ensure(nilai, type, k) {
 const parseNums = (v) => (v || '').trim() ? v.trim().split(',').map(x => parseFloat(x.trim())).filter(x => !isNaN(x)) : [];
 
 export default function GuruNilai() {
-  const { data, setData, save, username, guruAccess, navigate } = useApp();
+  const { data, setData, save, username, guruAccess, navigate, user } = useApp();
   const siswa = data?.siswa || [];
   const mapel = data?.mapel || [];
   const guru = data?.guru || [];
   const sekolah = data?.sekolah || {};
 
-  const guruId = (username || '').replace('guru_', '');
-  const currentGuru = guru.find(g => g.id === guruId) || null;
+  const currentGuru = findGuruForUser(guru, user);
+  const guruId = currentGuru ? String(currentGuru.id) : (username || '').replace('guru_', '');
   const isGuruMapel = currentGuru && currentGuru.jenis === 'guru_mapel';
 
   const guruKelasArr = useMemo(() => {
@@ -35,7 +35,7 @@ export default function GuruNilai() {
   }, [isGuruMapel, guruAccess, currentGuru]);
 
   const availableMapel = useMemo(() => {
-    if (isGuruMapel) return mapel.filter(m => m.id === currentGuru.mapelId);
+    if (isGuruMapel) return mapel.filter(m => m.id === currentGuru.mapelId || m.guruId === guruId);
     return mapel.filter(m => !EXCLUDE_IDS.includes(m.id));
   }, [isGuruMapel, mapel, currentGuru]);
 

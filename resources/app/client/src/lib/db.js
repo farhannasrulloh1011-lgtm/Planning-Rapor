@@ -19,7 +19,7 @@
 // extracurriculars, users sebagai pelengkap).
 // ============================================================================
 import { supabase } from './supabase.js';
-import { genId, defaultData } from '../helpers.js';
+import { genId, defaultData, findGuruForUser } from '../helpers.js';
 import { planGuruSync } from './usersync.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
@@ -199,8 +199,8 @@ function filterGuruAccess(d, user) {
   if (user.role !== 'guru') return d;
 
   const ga = user.guru_access || {};
-  const guruId = (user.username || '').replace('guru_', '');
-  const guruData = (d.guru || []).find(g => g.id === guruId);
+  const guruData = findGuruForUser(d.guru || [], user)
+    || (d.guru || []).find(g => g.id === (user.username || '').replace('guru_', ''));
 
   // Guru Mapel: lihat semua siswa
   if (guruData && guruData.jenis === 'guru_mapel') return d;

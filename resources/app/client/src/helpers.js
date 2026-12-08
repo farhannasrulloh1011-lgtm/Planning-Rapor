@@ -67,6 +67,36 @@ export function genId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
+/**
+ * Temukan baris guru (teachers) milik user yang sedang login.
+ * Urutan tautan:
+ *   1. users.guru_access.teacher_id (hasil sinkron/aktivasi format baru),
+ *   2. teachers.user_id bila tersedia pada baris guru,
+ *   3. konvensi lama username 'guru_<id guru>' (akun tersinkron lama).
+ * Mengembalikan null bila tidak ada yang cocok. Dipakai halaman guru
+ * (Beranda, Input Mapel, Input Nilai) dan filterGuruAccess di lib/db.js
+ * agar akun ber-username slug (mis. 'farhan') tetap dikenali.
+ */
+export function findGuruForUser(guruList, user) {
+  if (!user || !Array.isArray(guruList) || !guruList.length) return null;
+  let ga = user.guru_access || {};
+  if (typeof ga === 'string') { try { ga = JSON.parse(ga); } catch (e) { ga = {}; } }
+  if (ga.teacher_id) {
+    const g = guruList.find(x => String(x.id) === String(ga.teacher_id));
+    if (g) return g;
+  }
+  if (user.id) {
+    const g = guruList.find(x => String(x.userId || x.user_id || '') === String(user.id));
+    if (g) return g;
+  }
+  const uname = String(user.username || '');
+  if (uname.startsWith('guru_')) {
+    const g = guruList.find(x => String(x.id) === uname.slice(5));
+    if (g) return g;
+  }
+  return null;
+}
+
 // Padanan getRataAkhir/getNilai dari vanilla data.js
 export function getNilai(data, type, siswaId, mapelId) {
   const t = (data?.nilai || {})[type] || {};
