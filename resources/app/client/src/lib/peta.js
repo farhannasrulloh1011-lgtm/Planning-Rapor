@@ -1,9 +1,14 @@
-// Logika murni Peta Mapel — pemetaan mata pelajaran per kelas.
+// Logika murni Peta Mapel — tampilan pemetaan mapel per kelas.
 //
-// Bentuk data yang disimpan (di dalam objek `sekolah`, sama seperti field
-// `kecamatan`): { "1": ["m1", "m3"], "2": [...], ... }
-//   kunci  = kelas (string, isi KELAS_LIST)
-//   nilai  = daftar id mapel (isi data.mapel) yang diajarkan di kelas itu
+// Peta Mapel TIDAK punya data sendiri: isinya diturunkan dari entry
+// "Input Mapel" + Data Guru, yaitu:
+//   - mapel yang diinput wali kelas (subjects.guruId = id wali) muncul di
+//     kelas-kelas yang diampu wali tersebut (teachers.kelas / teacher_kelas),
+//   - mapel yang diampu guru mapel (teachers.mapelId, atau subjects.guruId
+//     menunjuk guru mapel tsb) muncul di kelas-kelas yang diajar gurunya;
+//     guru mapel tanpa kelas khusus mengajar semua kelas, jadi mapelnya
+//     muncul di semua card.
+// Mapel tanpa guru pengampu tidak muncul di card mana pun.
 //
 // Fase mengikuti kurikulum SD: A = kelas 1-2, B = kelas 3-4, C = kelas 5-6.
 
@@ -23,62 +28,51 @@ export function faseLabel(kelas) {
   return '-';
 }
 
-/** Normalkan data peta mentah menjadi { kelas: [mapelId, ...] } yang bersih:
- *  - kelas di luar daftar dibuang,
- *  - id mapel duplikat / bukan string dibuang,
- *  - bila mapelIds diberikan, id yang tidak dikenal (sudah dihapus) dibuang,
- *  - bila urutanMapel diberikan, tiap daftar diurutkan mengikuti urutan itu.
+/** Kelas-kelas yang diampu satu guru: dari guru.kelas ("1,3" atau [1,3]). */
+function kelasOfGuru(g) {
+  if (!g) return [];
+  if (Array.isArray(g.kelas)) return g.kelas.map(String).map(s => s.trim()).filter(Boolean);
+  if (typeof g.kelas === 'string') return g.kelas.split(',').map(s => s.trim()).filter(Boolean);
+  return [];
+}
+
+/**
+ * Susun peta per kelas dari data aplikasi ({ guru, mapel } bentuk /api/data).
+ * @returns daftar per kelas (urutan kelasList):
+ *   { kelas, fase, waliNama, mapels: [{ id, nama, kkm, kelompok, guruId, guruNama }] }
  */
-export function normalizePeta(raw, kelasList = [], mapelIds = null, urutanMapel = null) {
-  const valid = mapelIds ? new Set(mapelIds.map(String)) : null;
-  const out = {};
-  (kelasList || []).forEach((k) => {
-    const key = String(k);
-    const arr = raw && Array.isArray(raw[key]) ? raw[key] : [];
-    const seen = new Set();
-    const ids = [];
-    arr.forEach((v) => {
-      const s = String(v);
-      if (!s || seen.has(s)) return;
-      if (valid && !valid.has(s)) return;
-      seen.add(s);
-      ids.push(s);
-    });
-    if (urutanMapel && urutanMapel.length) {
-      const pos = new Map(urutanMapel.map((id, i) => [String(id), i]));
-      ids.sort((a, b) => (pos.has(a) ? pos.get(a) : 1e9) - (pos.has(b) ? pos.get(b) : 1e9));
-    }
-    out[key] = ids;
-  });
-  return out;
-}
+export function buildPetaMapel(data, kelasList = []) {
+  const guruList = (data && data.guru) || [];
+  const mapelList = (data && data.mapel) || [];
+  const guruById = new Map(guruList.map(g => [String(g.id), g]));
 
-/** Kembalikan peta BARU dengan satu mapel dicentang/dihapus di satu kelas. */
-export function toggleMapel(peta, kelas, mapelId) {
-  const key = String(kelas);
-  const id = String(mapelId);
-  const cur = Array.isArray((peta || {})[key]) ? [...peta[key]] : [];
-  const i = cur.indexOf(id);
-  if (i >= 0) cur.splice(i, 1); else cur.push(id);
-  return { ...(peta || {}), [key]: cur };
-}
+  // Guru pengampu satu mapel: pemilik entry (subjects.guruId), else guru
+  // yang data gurunya menunjuk mapel ini (teachers.mapelId).
+  const ownerOf = (m) => {
+    if (m.guruId && guruById.has(String(m.guruId))) return guruById.get(String(m.guruId));
+    return guruList.find(x => x.jenis === 'guru_mapel' && String(x.mapelId || '') === String(m.id))
+      || guruList.find(x => x.mapelId && String(x.mapelId) === String(m.id))
+      || null;
+  };
+  const ownerByMapel = new Map(mapelList.map(m => [String(m.id), ownerOf(m)]));
 
-/** Kembalikan peta BARU dengan isi satu kelas diganti penuh (ids = semua / []). */
-export function setKelasMapel(peta, kelas, ids) {
-  return { ...(peta || {}), [String(kelas)]: [...(ids || [])].map(String) };
-}
-
-export function countMapel(peta, kelas) {
-  const arr = (peta || {})[String(kelas)];
-  return Array.isArray(arr) ? arr.length : 0;
-}
-
-/** true bila dua peta isinya sama untuk semua kelas dalam daftar. */
-export function samePeta(a, b, kelasList = []) {
-  const na = normalizePeta(a, kelasList);
-  const nb = normalizePeta(b, kelasList);
-  return kelasList.every((k) => {
-    const x = na[String(k)] || [], y = nb[String(k)] || [];
-    return x.length === y.length && x.every((v) => y.indexOf(v) >= 0);
+  return (kelasList || []).map((k) => {
+    const kelas = String(k);
+    const wali = guruList.find(g =>
+      (g.jenis === 'wali_kelas' || g.waliKelas === true) && kelasOfGuru(g).indexOf(kelas) >= 0) || null;
+    const mapels = mapelList
+      .filter((m) => {
+        const owner = ownerByMapel.get(String(m.id));
+        if (!owner) return false;
+        const oc = kelasOfGuru(owner);
+        // Guru mapel tanpa kelas khusus mengajar semua kelas.
+        if (owner.jenis === 'guru_mapel' && oc.length === 0) return true;
+        return oc.indexOf(kelas) >= 0;
+      })
+      .map(m => {
+        const owner = ownerByMapel.get(String(m.id));
+        return { ...m, guruId: (owner && owner.id) || m.guruId || '', guruNama: owner ? (owner.nama || '') : '' };
+      });
+    return { kelas, fase: faseOfKelas(kelas), waliNama: wali ? (wali.nama || '') : '', mapels };
   });
 }

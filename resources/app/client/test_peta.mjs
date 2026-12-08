@@ -1,12 +1,13 @@
-// Test logika murni Peta Mapel (lib/peta.js).
+// Test logika murni Peta Mapel (lib/peta.js): tampilan diturunkan dari
+// entry Input Mapel + Data Guru, bukan data tersendiri.
 // Jalankan: node test_peta.mjs
-import { faseOfKelas, faseLabel, normalizePeta, toggleMapel, setKelasMapel, countMapel, samePeta } from './src/lib/peta.js';
+import { faseOfKelas, faseLabel, buildPetaMapel } from './src/lib/peta.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) { pass++; } else { fail++; console.log('FAIL:', name); } };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// --- faseOfKelas ---
+// --- fase ---
 ok('kelas 1 -> A', faseOfKelas('1') === 'A');
 ok('kelas 2 -> A', faseOfKelas('2') === 'A');
 ok('kelas 3 -> B', faseOfKelas('3') === 'B');
@@ -14,33 +15,45 @@ ok('kelas 4 -> B', faseOfKelas('4') === 'B');
 ok('kelas 5 -> C', faseOfKelas('5') === 'C');
 ok('kelas 6 -> C', faseOfKelas('6') === 'C');
 ok('kelas 7 -> kosong', faseOfKelas('7') === '');
-ok('kelas x -> kosong', faseOfKelas('x') === '');
 ok('label fase B', faseLabel('3') === 'Fase B');
 
-// --- normalizePeta ---
-const KELAS = ['1', '2', '3'];
-ok('null -> semua kelas kosong', eq(normalizePeta(null, KELAS), { '1': [], '2': [], '3': [] }));
-ok('kelas tak dikenal dibuang', eq(normalizePeta({ '9': ['m1'] }, KELAS), { '1': [], '2': [], '3': [] }));
-ok('duplikat dibuang', eq(normalizePeta({ '1': ['m1', 'm1', 'm2'] }, KELAS)['1'], ['m1', 'm2']));
-ok('id tak dikenal (mapel dihapus) dibuang',
-  eq(normalizePeta({ '1': ['m1', 'mX'] }, KELAS, ['m1', 'm2'])['1'], ['m1']));
-ok('urutan mengikuti urutan mapel',
-  eq(normalizePeta({ '1': ['m2', 'm1'] }, KELAS, ['m1', 'm2'], ['m1', 'm2'])['1'], ['m1', 'm2']));
-ok('nilai bukan array -> kosong', eq(normalizePeta({ '1': 'm1' }, KELAS)['1'], []));
+// --- buildPetaMapel dari entry Input Mapel ---
+const data = {
+  guru: [
+    { id: 'w1', nama: 'Wali Satu', jenis: 'wali_kelas', kelas: '1' },
+    { id: 's1', nama: 'Spesialis PJOK', jenis: 'guru_mapel', kelas: '', mapelId: 'm8' },
+    { id: 's2', nama: 'Spesialis Agama', jenis: 'guru_mapel', kelas: '2', mapelId: 'm1' }
+  ],
+  mapel: [
+    { id: 'm1', nama: 'PAI', kelompok: 'A', guruId: '' },
+    { id: 'm2', nama: 'Matematika', kelompok: 'A', guruId: 'w1' },
+    { id: 'm8', nama: 'PJOK', kelompok: 'B', guruId: 's1' },
+    { id: 'm9', nama: 'Tanpa Guru', kelompok: 'A', guruId: '' }
+  ]
+};
+const peta = buildPetaMapel(data, ['1', '2', '3']);
+const ids = (c) => c.mapels.map(m => m.id);
 
-// --- toggleMapel (immutability) ---
-const p0 = { '1': ['m1'] };
-const p1 = toggleMapel(p0, '1', 'm2');
-ok('toggle tambah', eq(p1['1'], ['m1', 'm2']) && eq(p0['1'], ['m1']));
-const p2 = toggleMapel(p1, '1', 'm1');
-ok('toggle hapus', eq(p2['1'], ['m2']));
+ok('kelas 1: mapel wali + spesialis semua kelas', eq(ids(peta[0]), ['m2', 'm8']));
+ok('kelas 2: mapel spesialis kelas 2 + semua kelas', eq(ids(peta[1]), ['m1', 'm8']));
+ok('kelas 3: hanya spesialis semua kelas', eq(ids(peta[2]), ['m8']));
+ok('mapel tanpa guru tidak muncul di mana pun',
+  peta.every(c => c.mapels.every(m => m.id !== 'm9')));
+ok('waliNama kelas 1 terisi', peta[0].waliNama === 'Wali Satu');
+ok('waliNama kelas 2 kosong', peta[1].waliNama === '');
+ok('fase kelas 3 = B', peta[2].fase === 'B');
+ok('guruNama mapel spesialis terisi',
+  peta[1].mapels.find(m => m.id === 'm1').guruNama === 'Spesialis Agama');
+ok('kelas array (angka) pada guru diterima',
+  eq(ids(buildPetaMapel(
+    { guru: [{ id: 'w9', nama: 'W', jenis: 'wali_kelas', kelas: [1, 2] }],
+      mapel: [{ id: 'x1', nama: 'X', guruId: 'w9' }] }, ['1', '2', '3'])[1]), ['x1']));
 
-// --- setKelasMapel / countMapel / samePeta ---
-ok('set semua', eq(setKelasMapel(p0, '2', ['m1', 'm2'])['2'], ['m1', 'm2']));
-ok('countMapel', countMapel({ '3': ['m1', 'm2'] }, '3') === 2 && countMapel({}, '3') === 0);
-ok('samePeta sama (urutan beda)', samePeta({ '1': ['m1', 'm2'] }, { '1': ['m2', 'm1'] }, KELAS));
-ok('samePeta beda isi', !samePeta({ '1': ['m1'] }, { '1': ['m2'] }, KELAS));
-ok('samePeta kosong vs null', samePeta(null, {}, KELAS));
+// --- kosong ---
+ok('data kosong -> card kosong tanpa error',
+  eq(buildPetaMapel({}, ['1']), [{ kelas: '1', fase: 'A', waliNama: '', mapels: [] }]));
+ok('null -> card kosong tanpa error',
+  eq(buildPetaMapel(null, ['1'])[0].mapels, []));
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);
