@@ -630,7 +630,10 @@ export async function sbGenerateGuruLink(schoolId, actorId) {
   }).eq('id', schoolId);
   if (error) fail(error, 'schools');
   await logActivity(schoolId, actorId, 'generate_guru_link', {});
-  return { ok: true, key, link: window.location.origin + '/guru-masuk/' + key };
+  // Mode Supabase: arahkan ke halaman React (validasi key via RPC di
+  // halaman), BUKAN /guru-masuk/<key> — rute lama itu divalidasi server
+  // Express ke database SQLite sehingga link ini akan selalu 404.
+  return { ok: true, key, link: window.location.origin + '/react/?guru-masuk=' + encodeURIComponent(key) };
 }
 
 export async function sbGuruLoginList() {

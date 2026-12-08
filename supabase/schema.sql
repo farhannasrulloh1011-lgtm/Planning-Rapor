@@ -514,6 +514,100 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated, service_role;
 
+
+-- ----------------------------------------------------------------------------
+-- 7. RPC AKTIVASI AKUN GURU (link guru -> buat password sendiri -> login)
+--    Guru membuka link /guru-masuk/<login_key> dari operator, memilih
+--    namanya, membuat password sekali (signUp di client), lalu fungsi
+--    claim di bawah menghubungkan baris public.users ke akun Auth-nya.
+--    Setelah itu login username+password biasa berfungsi untuk akun guru.
+-- ----------------------------------------------------------------------------
+
+-- Daftar guru milik sekolah pemilik link (dipakai halaman aktivasi yang
+-- belum login — SECURITY DEFINER agar terbaca walau RLS mengunci users).
+CREATE OR REPLACE FUNCTION public.app_list_guru_by_key(p_key TEXT)
+RETURNS TABLE (id TEXT, username TEXT, nama TEXT, claimed BOOLEAN)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT u.id, u.username, u.display_name AS nama, (u.auth_uid IS NOT NULL) AS claimed
+  FROM public.schools s
+  JOIN public.users u ON u.school_id = s.id
+  WHERE s.login_key = p_key
+    AND COALESCE(s.login_key_used, FALSE) = FALSE
+    AND (s.login_key_expires IS NULL OR s.login_key_expires >= NOW())
+    AND CASE
+          WHEN s.login_key_created_at IS NULL OR trim(s.login_key_created_at) = '' THEN TRUE
+          ELSE s.login_key_created_at::timestamptz >= NOW() - interval '24 hours'
+        END
+    AND u.role = 'guru'
+    AND u.is_active = TRUE
+  ORDER BY u.display_name;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.app_list_guru_by_key(TEXT) TO anon, authenticated;
+
+-- Hubungkan baris users guru ke akun Auth yang baru dibuat guru itu
+-- sendiri. Email sesi harus sama dengan username sintetisnya, dan link
+-- harus masih berlaku untuk sekolah pemilik baris tersebut.
+CREATE OR REPLACE FUNCTION public.app_claim_guru_account(p_username TEXT, p_key TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_user RECORD;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Sesi aktivasi tidak ditemukan — coba daftar ulang';
+  END IF;
+  IF p_username IS NULL OR trim(p_username) = '' THEN
+    RAISE EXCEPTION 'Username harus diisi';
+  END IF;
+  IF p_key IS NULL OR trim(p_key) = '' THEN
+    RAISE EXCEPTION 'Link guru tidak valid';
+  END IF;
+  IF lower(COALESCE(auth.jwt()->>'email', '')) <> lower(trim(p_username)) || '@plar.local' THEN
+    RAISE EXCEPTION 'Akun aktivasi tidak cocok dengan username guru';
+  END IF;
+
+  SELECT u.* INTO v_user
+  FROM public.users u
+  JOIN public.schools s ON s.id = u.school_id
+  WHERE lower(u.username) = lower(trim(p_username))
+    AND u.role = 'guru'
+    AND u.is_active = TRUE
+    AND s.login_key = p_key
+    AND COALESCE(s.login_key_used, FALSE) = FALSE
+    AND (s.login_key_expires IS NULL OR s.login_key_expires >= NOW())
+    AND CASE
+          WHEN s.login_key_created_at IS NULL OR trim(s.login_key_created_at) = '' THEN TRUE
+          ELSE s.login_key_created_at::timestamptz >= NOW() - interval '24 hours'
+        END;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Akun guru tidak ditemukan untuk link ini, atau link sudah tidak berlaku';
+  END IF;
+
+  IF v_user.auth_uid IS NOT NULL THEN
+    IF v_user.auth_uid = v_uid THEN
+      RETURN jsonb_build_object('ok', TRUE, 'already', TRUE, 'user_id', v_user.id);
+    END IF;
+    RAISE EXCEPTION 'Akun guru ini sudah diaktifkan. Silakan masuk dengan password Anda.';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.users WHERE auth_uid = v_uid) THEN
+    RAISE EXCEPTION 'Akun ini sudah terhubung ke pengguna lain';
+  END IF;
+
+  UPDATE public.users SET auth_uid = v_uid WHERE id = v_user.id;
+
+  RETURN jsonb_build_object('ok', TRUE, 'user_id', v_user.id, 'school_id', v_user.school_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.app_claim_guru_account(TEXT, TEXT) TO authenticated;
+
+
 -- SELESAI. Cek cepat di SQL Editor:
 --   SELECT count(*) FROM pg_policies WHERE schemaname = 'public';  -- harus >= 20
 --   SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace;

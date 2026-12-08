@@ -46,14 +46,22 @@ const REACT_PAGES = {
 };
 
 /**
- * Ambil key dari URL /guru-masuk/<key>, atau null kalau bukan halaman itu.
+ * Ambil key link guru dari URL, atau null kalau bukan halaman itu.
+ * Dua bentuk yang diterima:
+ *   - /guru-masuk/<key>          (mode Express, divalidasi server lama)
+ *   - /react/?guru-masuk=<key>   (mode Supabase: rute /guru-masuk/ lama
+ *     divalidasi server Express ke database SQLite sehingga link
+ *     Supabase selalu 404 di sana; halaman React yang memvalidasi key
+ *     lewat RPC app_list_guru_by_key)
  * Navigasi React memakai state in-memory (bukan react-router), jadi path
  * dibaca langsung dari window.location hanya untuk route khusus ini.
  */
 function getGuruMasukKey() {
   if (typeof window === 'undefined') return null;
   const m = window.location.pathname.match(/\/guru-masuk\/([^/?#]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (m) return decodeURIComponent(m[1]);
+  const q = new URLSearchParams(window.location.search).get('guru-masuk');
+  return q ? decodeURIComponent(q) : null;
 }
 
 /**

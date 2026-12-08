@@ -170,14 +170,57 @@ export async function logout() {
   window.location.href = '/react/';
 }
 
-/** List guru aktif — dipakai halaman /guru-masuk/:key. */
-export async function listGuru() {
+/** Aktivasi akun guru (mode Supabase): guru membuat password sendiri
+ *  sekali lewat link dari operator, lalu akun loginnya terhubung permanen.
+ *  Urutan: pastikan akun ada di link & belum aktif (RPC daftar) -> signUp
+ *  (Supabase Auth) -> RPC app_claim_guru_account menghubungkan baris
+ *  public.users ke akun Auth tersebut. Setelah ini login password biasa
+ *  berfungsi untuk akun guru tersebut. */
+export async function activateGuruAccount(username, password, key) {
+  if (!isSupabaseMode) throw new Error('Aktivasi password hanya tersedia di mode Supabase');
+  const uname = String(username || '').trim().toLowerCase();
+  if (!uname) throw new Error('Username harus diisi');
+  if (!password || password.length < 6) throw new Error('Password minimal 6 karakter');
+  if (!key) throw new Error('Link guru tidak valid');
+
+  const { data: list, error: listErr } = await supabase.rpc('app_list_guru_by_key', { p_key: key });
+  if (listErr) throw new Error(listErr.message);
+  const guru = (list || []).find(g => String(g.username || '').toLowerCase() === uname);
+  if (!guru) throw new Error('Akun guru tidak ditemukan untuk link ini, atau link sudah tidak berlaku');
+  if (guru.claimed) throw new Error('Akun guru ini sudah diaktifkan. Silakan masuk lewat halaman utama dengan password Anda.');
+
+  const { data, error } = await supabase.auth.signUp({ email: synthEmail(uname), password });
+  if (error) {
+    throw new Error(/already.*registered|already exists/i.test(error.message)
+      ? 'Akun guru ini sudah diaktifkan. Silakan masuk lewat halaman utama dengan password Anda.'
+      : error.message);
+  }
+  if (!data.session) {
+    throw new Error('Aktivasi gagal: sesi tidak terbentuk (cek penonaktifan email confirm)');
+  }
+  const { error: rpcErr } = await supabase.rpc('app_claim_guru_account', { p_username: uname, p_key: key });
+  if (rpcErr) {
+    try { await supabase.auth.signOut(); } catch (e) {}
+    throw new Error(rpcErr.message);
+  }
+  return sbProfile(data.session);
+}
+
+/** List guru aktif — dipakai halaman /guru-masuk/:key. Di mode Supabase
+ *  daftar diambil per-link lewat RPC (baris users tidak terbaca anon
+ *  karena RLS) dan menyertakan username + status sudah/belum aktif. */
+export async function listGuru(key) {
   if (isSupabaseMode) {
+    if (key) {
+      const { data, error } = await supabase.rpc('app_list_guru_by_key', { p_key: key });
+      if (error) throw new Error(error.message);
+      return (data || []).map(g => ({ id: g.id, nama: g.nama, username: g.username, claimed: !!g.claimed }));
+    }
     const { data, error } = await supabase
-      .from('users').select('id, display_name')
+      .from('users').select('id, username, display_name, auth_uid')
       .eq('role', 'guru').eq('is_active', true).order('display_name');
     if (error) throw new Error(error.message);
-    return (data || []).map(g => ({ id: g.id, nama: g.display_name }));
+    return (data || []).map(g => ({ id: g.id, nama: g.display_name, username: g.username, claimed: !!g.auth_uid }));
   }
   return apiGet('/api/guru-login-list');
 }
