@@ -135,15 +135,10 @@ export default function Pengguna() {
 
   const simpanEdit = async () => {
     if (!form.username.trim()) { showToast('Username harus diisi', 'error'); return; }
-    const def = uiToBackend(form.role);
     const body = { id: editing.id, username: form.username.trim().toLowerCase(), display_name: form.display_name.trim() || '' };
     if (form.password) body.password = form.password;
-    if (def.role === 'guru') {
-      // Pertahankan penghubung ke baris teachers (teacher_id) agar akun
-      // tetap terhubung ke Data Guru walau username-nya diganti.
-      const linked = teacherForUser(editing);
-      body.guru_access = { kelas: form.kelas, jenis: def.jenis, ...(linked ? { teacher_id: linked.id } : {}) };
-    }
+    // Penugasan (wali/mapel) TIDAK dikirim dari sini: sumbernya tabel
+    // penugasan yang dikelola di menu Data Guru. Form ini hanya akun.
     try {
       const res = await apiPost('/api/users/update', body);
       if (res.ok) { setOpen(false); await refresh(); showToast('User diperbarui'); }
@@ -297,9 +292,25 @@ export default function Pengguna() {
                 {UI_ROLE.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
               </select>
             )}</div>
-          {(form.role === 'guru_mapel' || form.role === 'wali_kelas') && (
+          {!editing && (form.role === 'guru_mapel' || form.role === 'wali_kelas') && (
             <div className="col-span-2"><label className={labelCls}>Kelas (centang yang diampu)</label><KelasChecks value={form.kelas} onChange={(kelas) => setForm({ ...form, kelas })} /></div>
           )}
+          {editing && editing.role === 'guru' && (() => {
+            const t = teacherForUser(editing);
+            const mapelIds = t ? (t.mapelIds || (t.mapelId ? [t.mapelId] : [])) : [];
+            const mapelNama = mapelIds.map(id => ((data?.mapel || []).find(m => m.id === id) || {}).nama || id);
+            const kelas = effectiveKelas(editing);
+            return (
+              <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                <div>
+                  Peran: <strong className="text-slate-700">{uiRoleLabel(effectiveUiRole(editing))}</strong>
+                  {kelas.length ? <> · Kelas <strong className="text-slate-700">{kelas.join(', ')}</strong></> : null}
+                  {mapelNama.length ? <> · Mapel <strong className="text-slate-700">{mapelNama.join(', ')}</strong></> : null}
+                </div>
+                <div className="mt-1">Penugasan kelas &amp; mapel diatur di menu <strong>Data Guru</strong>, bukan di halaman ini.</div>
+              </div>
+            );
+          })()}
         </div>
         {editing && authMode === 'supabase' && (editing.auth_uid ? (
           <p className="text-xs text-slate-400 mt-2">Username terkunci karena akun ini sudah aktif (login memakai username saat aktivasi). Nama tampilan tetap bisa diubah.</p>

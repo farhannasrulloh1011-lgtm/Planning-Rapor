@@ -11,6 +11,19 @@
 
 export const JENIS_PENUGASAN = ['wali_kelas', 'guru_mapel'];
 
+/** Semua id mapel milik satu entri guru: mapelIds (baru) atau mapelId (lama). */
+function daftarMapel(g) {
+  const arr = (g && Array.isArray(g.mapelIds)) ? g.mapelIds : [];
+  const ids = arr.length ? arr : (g && g.mapelId ? [g.mapelId] : []);
+  return [...new Set(ids.map(x => String(x || '').trim()).filter(Boolean))];
+}
+
+/** Ringkasan penugasan satu guru untuk badge UI: { wali: [kelas], mapel: [id] }. */
+export function ringkasPenugasan(g) {
+  const wali = String((g && g.kelas) || '').split(',').map(k => k.trim()).filter(Boolean);
+  return { wali: [...new Set(wali)], mapel: daftarMapel(g) };
+}
+
 /** Seragamkan satu baris penugasan (menerima snake_case maupun camelCase). */
 export function normalizeAssignment(a) {
   const src = a || {};
@@ -34,7 +47,9 @@ export function assignmentsFromGuru(guru) {
     const teacherId = String((g && g.id) || '');
     if (!teacherId) return;
     if (g.jenis === 'guru_mapel') {
-      out.push({ teacher_id: teacherId, jenis: 'guru_mapel', kelas: String(g.kelas || '').trim(), mapel_id: String(g.mapelId || '').trim(), semester: '' });
+      const mapelIds = daftarMapel(g);
+      if (!mapelIds.length) out.push({ teacher_id: teacherId, jenis: 'guru_mapel', kelas: String(g.kelas || '').trim(), mapel_id: '', semester: '' });
+      mapelIds.forEach(mid => out.push({ teacher_id: teacherId, jenis: 'guru_mapel', kelas: String(g.kelas || '').trim(), mapel_id: mid, semester: '' }));
       return;
     }
     const kelasArr = String(g.kelas || '').split(',').map(k => k.trim()).filter(Boolean);
@@ -45,9 +60,9 @@ export function assignmentsFromGuru(guru) {
     }
     // Guru yang merangkap wali + guru mapel: kontrak lama hanya menyimpan
     // satu `jenis`, jadi penugasan mapelnya ikut ditulis supaya tidak hilang.
-    if (g.mapelId) {
-      out.push({ teacher_id: teacherId, jenis: 'guru_mapel', kelas: '', mapel_id: String(g.mapelId).trim(), semester: '' });
-    }
+    daftarMapel(g).forEach(mid => {
+      out.push({ teacher_id: teacherId, jenis: 'guru_mapel', kelas: '', mapel_id: mid, semester: '' });
+    });
   });
   return out;
 }
@@ -88,13 +103,15 @@ export function guruFromTeachers(teachers, assignments, kelasByTeacher) {
     const jenis = wali.length ? 'wali_kelas'
       : mapel.length ? 'guru_mapel'
         : (t.jenis || 'wali_kelas');
-    const mapelId = mapel.length ? (mapel[0].mapel_id || '') : (t.mapel_id || '');
+    const mapelIds = [...new Set(mapel.map(a => a.mapel_id).filter(Boolean))];
+    const legacyMapel = t.mapel_id ? [t.mapel_id] : [];
 
     return {
       id: t.id, nama: t.nama, nip: t.nip,
       kelas: kelasArr.join(','),
       waliKelas: jenis === 'wali_kelas',
-      jenis, mapelId,
+      jenis, mapelId: mapelIds.length ? mapelIds[0] : (legacyMapel[0] || ''),
+      mapelIds: mapelIds.length ? mapelIds : legacyMapel,
       jumlahSiswa: t.jumlah_siswa || 0
     };
   });
