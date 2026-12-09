@@ -4,7 +4,7 @@ import { doLogout } from '../api.js';
 import { roleLabel } from '../helpers.js';
 
 const TITLES = {
-  beranda: 'Beranda', siswa: 'Data Siswa', peta_mapel: 'Peta Mapel', guru: 'Data Guru',
+  beranda: 'Beranda', siswa: 'Data Siswa', peta_mapel: 'Peta Mapel', cetak_rapor: 'Rapor Siswa', guru: 'Data Guru',
   mapel: 'Skema Penilaian', nilai: 'Manajemen Nilai', rekap: 'Data Rekap', monitoring: 'Monitoring',
   sertifikat: 'Sertifikat', deadlines: 'Tenggat Waktu', activity: 'Aktivitas User',
   pengguna: 'Manajemen Pengguna', guru_mapel: 'Input Mapel', guru_nilai: 'Input Nilai',
@@ -12,7 +12,7 @@ const TITLES = {
 };
 
 // Halaman yang sudah punya versi React. Yang lain masih vanilla (app lama).
-const ENABLED = new Set(['beranda', 'activity', 'deadlines', 'guru', 'mapel', 'peta_mapel', 'pengguna', 'guru_mapel', 'siswa', 'monitoring', 'nilai', 'guru_nilai', 'rekap', 'update_app']);
+const ENABLED = new Set(['beranda', 'activity', 'deadlines', 'guru', 'mapel', 'peta_mapel', 'cetak_rapor', 'pengguna', 'guru_mapel', 'siswa', 'monitoring', 'nilai', 'guru_nilai', 'rekap', 'update_app']);
 
 export default function Layout({ children }) {
   const { role, page, navigate, username, displayName, schoolName, data } = useApp();
@@ -113,6 +113,7 @@ export default function Layout({ children }) {
           {isKepsekOps && <SectionLabel>Data Master</SectionLabel>}
           <Item p="siswa" label="Data Siswa" icon="bx bxs-group" badge={siswaCount} show={isKepsekOps} />
           <Item p="peta_mapel" label="Peta Mapel" icon="bx bx-map" />
+          <Item p="cetak_rapor" label="Rapor Siswa" icon="bx bxs-file-doc" />
           <Item p="guru" label="Data Guru" icon="bx bxs-chalkboard" badge={guruCount} show={isKepsekOps} />
           <Item p="nilai" label="Manajemen Nilai" icon="bx bxs-edit-alt" show={isKepsekOps} />
           <Item p="rekap" label="Data Rekap" icon="bx bxs-server" show={isKepsekOps} />

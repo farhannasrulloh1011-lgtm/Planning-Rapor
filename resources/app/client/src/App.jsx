@@ -16,6 +16,7 @@ import Monitoring from './pages/Monitoring.jsx';
 import Nilai from './pages/Nilai.jsx';
 import GuruNilai from './pages/GuruNilai.jsx';
 import Rekap from './pages/Rekap.jsx';
+import Rapor from './pages/Rapor.jsx';
 import UpdateApp from './pages/UpdateApp.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -42,6 +43,7 @@ const REACT_PAGES = {
   nilai: Nilai,
   guru_nilai: GuruNilai,
   rekap: Rekap,
+  cetak_rapor: Rapor,
   update_app: UpdateApp
 };
 

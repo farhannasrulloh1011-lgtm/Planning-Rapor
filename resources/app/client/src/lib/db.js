@@ -168,7 +168,8 @@ export async function sbGetSchoolData(user) {
     mapel: mapelR.map(m => ({ id: m.id, nama: m.nama, kkm: m.kkm, kelompok: m.kelompok, guruId: m.guru_id })),
     nilai,
     ekstrakurikuler: ekskulR.map(e => ({ nama: e.nama, nilai: e.nilai })),
-    tahun: appData.tahun || '26/27'
+    tahun: appData.tahun || '26/27',
+    semester: appData.semester || rawSekolah.semester || 'Ganjil'
   };
   if (appData.ambilKelas) d.ambilKelas = appData.ambilKelas;
 
@@ -236,14 +237,14 @@ export async function sbSaveData(payload, user) {
     // Guru hanya boleh ubah nilai, mapel, dan profil (paritas Express)
     if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
     if (payload.mapel) await saveMapel(schoolId, payload.mapel);
-    if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1, petaMapel: 1 });
+    if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1, petaMapel: 1, kehadiran: 1, catatanWali: 1 });
   } else {
     if (payload.siswa) await saveSiswa(schoolId, payload.siswa);
     if (payload.guru) await saveGuru(schoolId, payload.guru);
     if (payload.mapel) await saveMapel(schoolId, payload.mapel);
     if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
     if (payload.ekstrakurikuler) await saveEkskul(schoolId, payload.ekstrakurikuler);
-    if (payload.sekolah || payload.tahun || payload.ambilKelas) {
+    if (payload.sekolah || payload.tahun || payload.semester || payload.ambilKelas) {
       await saveAppData(schoolId, payload);
     }
   }
@@ -386,6 +387,7 @@ async function saveAppData(schoolId, payload) {
   const appData = (school && school.app_data) || {};
   if (payload.sekolah) appData.sekolah = payload.sekolah;
   if (payload.tahun) appData.tahun = payload.tahun;
+  if (payload.semester) appData.semester = payload.semester;
   if (payload.ambilKelas) appData.ambilKelas = payload.ambilKelas;
 
   const { error: uErr } = await supabase.from('schools')

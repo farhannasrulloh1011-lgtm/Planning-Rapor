@@ -22,6 +22,7 @@ export function defaultData(schoolName = 'SD NEGERI', operatorNama = '') {
     sekolah: {
       nama: schoolName || 'SD NEGERI', npsn: '', alamat: '', kepalaSekolah: '', nip: '',
       operatorNama: operatorNama || '', jabatan: 'operator', operatorFoto: '',
+      kehadiran: {}, catatanWali: {},
       bobotNilai: { harian: 50, pts: 30, pas: 20 }, gradeThreshold: { A: 86, B: 70, C: 60 }
     },
     siswa: [], guru: [],
@@ -35,7 +36,7 @@ export function defaultData(schoolName = 'SD NEGERI', operatorNama = '') {
       { id: 'm7', nama: 'SBdP', kkm: 65, kelompok: 'B' },
       { id: 'm8', nama: 'PJOK', kkm: 65, kelompok: 'B' }
     ],
-    nilai: { harian: {}, pts: {}, pas: {} }, ekstrakurikuler: [], tahun: '26/27'
+    nilai: { harian: {}, pts: {}, pas: {} }, ekstrakurikuler: [], tahun: '26/27', semester: 'Ganjil'
   };
 }
 
