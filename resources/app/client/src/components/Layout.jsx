@@ -113,11 +113,11 @@ export default function Layout({ children }) {
           {isKepsekOps && <SectionLabel>Data Master</SectionLabel>}
           <Item p="siswa" label="Data Siswa" icon="bx bxs-group" badge={siswaCount} show={isKepsekOps} />
           <Item p="peta_mapel" label="Peta Mapel" icon="bx bx-map" />
-          <Item p="cetak_rapor" label="Rapor Siswa" icon="bx bxs-file-doc" />
           <Item p="guru" label="Data Guru" icon="bx bxs-chalkboard" badge={guruCount} show={isKepsekOps} />
           <Item p="nilai" label="Manajemen Nilai" icon="bx bxs-edit-alt" show={isKepsekOps} />
           <Item p="rekap" label="Data Rekap" icon="bx bxs-server" show={isKepsekOps} />
           <Item p="monitoring" label="Monitoring" icon="bx bxs-line-chart" show={isKepsekOps} />
+          <Item p="cetak_rapor" label="Rapor Siswa" icon="bx bxs-file-doc" />
           <Item p="sertifikat" label="Sertifikat" icon="bx bxs-certification" show={isKepsekOps} />
           {isKepsekOps && <SectionLabel>Administrasi</SectionLabel>}
           <Item p="deadlines" label="Tenggat Waktu" icon="bx bxs-calendar-exclamation" show={isKepsekOps} />
