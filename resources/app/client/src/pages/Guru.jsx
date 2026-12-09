@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { KELAS_LIST, genId } from '../helpers.js';
 import Modal from '../components/Modal.jsx';
@@ -37,6 +37,12 @@ export default function Guru() {
   const [editing, setEditing] = useState(null); // null = tambah
   const [form, setForm] = useState(EMPTY);
   const [toast, setToast] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedName, setSavedName] = useState('');
+  const savedTimer = useRef(null);
+
+  useEffect(() => () => { if (savedTimer.current) clearTimeout(savedTimer.current); }, []);
 
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
 
@@ -47,6 +53,7 @@ export default function Guru() {
   };
 
   const simpan = async () => {
+    if (saving) return;
     const n = (form.nama || '').trim();
     if (!n) { showToast('Nama harus diisi', 'error'); return; }
     const jenis = form.jenis;
@@ -64,7 +71,20 @@ export default function Guru() {
       newGuru = [...guru, { ...o, id: genId() }];
     }
     const next = { ...data, guru: newGuru };
-    setData(next); if (await save(next)) { setOpen(false); showToast(editing ? 'Guru diperbarui' : 'Guru ditambahkan'); }
+    setSaving(true);
+    try {
+      setData(next);
+      if (await save(next)) {
+        // Form tertutup otomatis, lalu pop-up sukses tampil singkat.
+        setOpen(false);
+        setSavedName(n);
+        setSavedOpen(true);
+        if (savedTimer.current) clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSavedOpen(false), 1500);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   const hapus = async (id) => {
@@ -116,8 +136,8 @@ export default function Guru() {
 
       <Modal open={open} title={editing ? 'Edit Guru' : 'Tambah Guru'} onClose={() => setOpen(false)}
         footer={<>
-          <button onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200">Batal</button>
-          <button onClick={simpan} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700">Simpan</button>
+          <button onClick={() => setOpen(false)} disabled={saving} className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 disabled:opacity-60">Batal</button>
+          <button onClick={simpan} disabled={saving} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan'}</button>
         </>}>
         <div className="grid grid-cols-2 gap-3">
           <div><label className={labelCls}>Nama *</label><input className={inputCls} value={form.nama} onChange={e => setForm({ ...form, nama: e.target.value })} /></div>
@@ -163,6 +183,20 @@ export default function Guru() {
                 <option value="">-</option>{mapel.map(m => <option key={m.id} value={m.id}>{m.nama}</option>)}
               </select></div>
           )}
+        </div>
+      </Modal>
+
+      {/* Pop-up sukses: muncul setelah form tertutup, lalu auto-close. */}
+      <Modal open={savedOpen} title="Data Tersimpan" onClose={() => setSavedOpen(false)}
+        footer={<>
+          <button onClick={() => setSavedOpen(false)} className="btn-primary btn-sm">Tutup</button>
+        </>}>
+        <div className="py-2 text-center">
+          <div className="mb-2 text-5xl leading-none text-emerald-500"><i className="bx bxs-check-circle"></i></div>
+          <p className="font-bold text-slate-800">Data Tersimpan</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {savedName ? <><strong className="text-slate-700">{savedName}</strong> berhasil disimpan.</> : 'Data guru berhasil disimpan.'}
+          </p>
         </div>
       </Modal>
 
