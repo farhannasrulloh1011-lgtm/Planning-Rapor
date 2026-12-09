@@ -21,6 +21,7 @@
 import { supabase } from './supabase.js';
 import { genId, defaultData, findGuruForUser } from '../helpers.js';
 import { planGuruSync } from './usersync.js';
+import { guruFromTeachers, assignmentsFromGuru, guruAccessFromAssignments } from './penugasan.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
 const CHUNK = 500; // batas baris per request Supabase/PostgREST
@@ -40,6 +41,25 @@ async function rows(table, cols, schoolId) {
   if (schoolId) q = q.eq('school_id', schoolId);
   const { data, error } = await q;
   if (error) fail(error, table);
+  return data || [];
+}
+
+/** true bila error berarti tabel belum dibuat (fitur opsional belum dipasang). */
+function isMissingTable(error) {
+  const msg = (error && error.message) || '';
+  return /does not exist|schema cache|Could not find the table/i.test(msg);
+}
+
+/** Seperti rows(), tetapi mengembalikan null bila tabel belum ada di Supabase
+ *  (mis. SQL `penugasan` belum dijalankan). Error lain tetap dilempar. */
+async function rowsOptional(table, cols, schoolId) {
+  let q = supabase.from(table).select(cols || '*');
+  if (schoolId) q = q.eq('school_id', schoolId);
+  const { data, error } = await q;
+  if (error) {
+    if (isMissingTable(error)) return null;
+    fail(error, table);
+  }
   return data || [];
 }
 
@@ -80,7 +100,20 @@ export async function sbMe() {
     .from('schools').select('id, name, address, kepala_sekolah').eq('id', u.school_id).maybeSingle();
   if (sErr) fail(sErr, 'schools');
 
-  return { user: shapeUser(u), school: s || null };
+  const user = shapeUser(u);
+  // Hak akses guru diturunkan dari PENUGASAN (bukan dari JSON yang boleh
+  // basi): wali kelas = kelas yang dibina, guru mapel = mapel yang diampu.
+  // Fallback ke guru_access tersimpan bila tabel penugasan belum dipasang.
+  if (user && user.role === 'guru') {
+    const teacherId = (user.guru_access || {}).teacher_id;
+    if (teacherId) {
+      const asg = await rowsOptional('penugasan', '*', u.school_id);
+      const dariPenugasan = asg ? guruAccessFromAssignments(asg, teacherId) : null;
+      if (dariPenugasan) user.guru_access = { ...user.guru_access, ...dariPenugasan };
+    }
+  }
+
+  return { user, school: s || null };
 }
 
 export function shapeUser(u) {
@@ -129,6 +162,10 @@ export async function sbGetSchoolData(user) {
     (kelasByTeacher[r.teacher_id] = kelasByTeacher[r.teacher_id] || []).push(r.kelas);
   });
 
+  // Penugasan (wali/mapel) sebagai sumber utama; null bila SQL-nya belum
+  // dipasang -> tetap memakai kolom teachers/teacher_kelas seperti dulu.
+  const penugasanR = await rowsOptional('penugasan', '*', schoolId);
+
   // --- nilai: 1 baris per (siswa, mapel, jenis) -> key "${siswaId}_${mapelId}"
   const mapelGuruMap = {};
   mapelR.forEach(m => { mapelGuruMap[m.id] = m.guru_id || ''; });
@@ -157,14 +194,7 @@ export async function sbGetSchoolData(user) {
       jk: s.jk, tempatLahir: s.tempat_lahir, tglLahir: s.tgl_lahir,
       agama: s.agama, alamat: s.alamat, ayah: s.ayah, ibu: s.ibu
     })),
-    guru: guruR.map(t => ({
-      id: t.id, nama: t.nama, nip: t.nip,
-      kelas: (kelasByTeacher[t.id] || []).join(','),
-      waliKelas: t.wali_kelas === true,
-      jenis: t.jenis || 'wali_kelas',
-      mapelId: t.mapel_id || '',
-      jumlahSiswa: t.jumlah_siswa || 0
-    })),
+    guru: guruFromTeachers(guruR, penugasanR, kelasByTeacher),
     mapel: mapelR.map(m => ({ id: m.id, nama: m.nama, kkm: m.kkm, kelompok: m.kelompok, guruId: m.guru_id })),
     nilai,
     ekstrakurikuler: ekskulR.map(e => ({ nama: e.nama, nilai: e.nilai })),
@@ -295,6 +325,19 @@ async function saveGuru(schoolId, arr) {
   if (tk.length) {
     const { error } = await supabase.from('teacher_kelas').upsert(tk, { onConflict: 'id' });
     if (error) fail(error, 'teacher_kelas');
+  }
+
+  // Penugasan (wali/mapel) ditulis ulang dari bentuk guru yang sama.
+  // Dilewati bila tabel penugasan belum dipasang di database.
+  if (ids.length) {
+    const asg = assignmentsFromGuru(withIds);
+    const { error: delErr } = await supabase.from('penugasan').delete().in('teacher_id', ids);
+    if (delErr && !isMissingTable(delErr)) fail(delErr, 'penugasan');
+    if (!delErr && asg.length) {
+      const { error: insErr } = await supabase.from('penugasan').insert(
+        asg.map(a => ({ id: genId(), school_id: schoolId, ...a })));
+      if (insErr) fail(insErr, 'penugasan');
+    }
   }
 }
 

@@ -608,6 +608,57 @@ $$;
 GRANT EXECUTE ON FUNCTION public.app_claim_guru_account(TEXT, TEXT) TO authenticated;
 
 
+-- ----------------------------------------------------------------------------
+-- 8. PENUGASAN (akun vs penugasan terpisah, pola e-Rapor)
+--    Akun (users) hanya untuk login & peran dasar. Wali kelas dan guru mapel
+--    adalah PENUGASAN, bukan atribut akun:
+--      wali_kelas -> satu baris per kelas yang dibina
+--      guru_mapel -> satu baris per mapel yang diampu (kelas '' = semua kelas)
+--    Klien (lib/penugasan.js) menjembatani tabel ini ke bentuk data.guru lama.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.penugasan (
+  id TEXT PRIMARY KEY,
+  school_id TEXT NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
+  teacher_id TEXT NOT NULL REFERENCES public.teachers(id) ON DELETE CASCADE,
+  jenis TEXT NOT NULL CHECK (jenis IN ('wali_kelas', 'guru_mapel')),
+  kelas TEXT NOT NULL DEFAULT '',
+  mapel_id TEXT NOT NULL DEFAULT '',
+  semester TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_penugasan_school  ON public.penugasan(school_id);
+CREATE INDEX IF NOT EXISTS idx_penugasan_teacher ON public.penugasan(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_penugasan_kelas   ON public.penugasan(school_id, kelas);
+
+ALTER TABLE public.penugasan ENABLE ROW LEVEL SECURITY;
+
+-- Semua anggota sekolah boleh membaca (guru menurunkan hak aksesnya sendiri);
+-- hanya staf (operator/kepsek) yang boleh menulis.
+DROP POLICY IF EXISTS penugasan_select ON public.penugasan;
+CREATE POLICY penugasan_select ON public.penugasan FOR SELECT
+  USING (school_id = public.app_current_school_id());
+
+DROP POLICY IF EXISTS penugasan_insert ON public.penugasan;
+CREATE POLICY penugasan_insert ON public.penugasan FOR INSERT
+  WITH CHECK (school_id = public.app_current_school_id() AND public.app_is_staff());
+
+DROP POLICY IF EXISTS penugasan_update ON public.penugasan;
+CREATE POLICY penugasan_update ON public.penugasan FOR UPDATE
+  USING (school_id = public.app_current_school_id() AND public.app_is_staff())
+  WITH CHECK (school_id = public.app_current_school_id() AND public.app_is_staff());
+
+DROP POLICY IF EXISTS penugasan_delete ON public.penugasan;
+CREATE POLICY penugasan_delete ON public.penugasan FOR DELETE
+  USING (school_id = public.app_current_school_id() AND public.app_is_staff());
+
+DROP TRIGGER IF EXISTS trg_penugasan_updated_at ON public.penugasan;
+CREATE TRIGGER trg_penugasan_updated_at BEFORE UPDATE ON public.penugasan
+  FOR EACH ROW EXECUTE FUNCTION public.app_set_updated_at();
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.penugasan TO anon, authenticated;
+
+
 -- SELESAI. Cek cepat di SQL Editor:
 --   SELECT count(*) FROM pg_policies WHERE schemaname = 'public';  -- harus >= 20
 --   SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace;
