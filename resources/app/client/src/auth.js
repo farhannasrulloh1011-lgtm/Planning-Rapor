@@ -189,21 +189,34 @@ export async function activateGuruAccount(username, password, key) {
   if (!guru) throw new Error('Akun guru tidak ditemukan untuk link ini, atau link sudah tidak berlaku');
   if (guru.claimed) throw new Error('Akun guru ini sudah diaktifkan. Silakan masuk lewat halaman utama dengan password Anda.');
 
+  let session = null;
   const { data, error } = await supabase.auth.signUp({ email: synthEmail(uname), password });
   if (error) {
-    throw new Error(/already.*registered|already exists/i.test(error.message)
-      ? 'Akun guru ini sudah diaktifkan. Silakan masuk lewat halaman utama dengan password Anda.'
-      : error.message);
-  }
-  if (!data.session) {
-    throw new Error('Aktivasi gagal: sesi tidak terbentuk (cek penonaktifan email confirm)');
+    if (/already.*registered|already exists/i.test(error.message)) {
+      // Percobaan ulang: akun Auth mungkin sudah terbentuk dari aktivasi
+      // sebelumnya yang claim-nya sempat gagal. Masuk dengan password yang
+      // sama, lalu claim di bawah akan menghubungkannya (atau mengenali
+      // tautan yang sudah ada).
+      const signed = await supabase.auth.signInWithPassword({ email: synthEmail(uname), password });
+      if (signed.error || !signed.data.session) {
+        throw new Error('Akun guru ini sudah diaktifkan. Silakan masuk lewat halaman utama dengan password Anda.');
+      }
+      session = signed.data.session;
+    } else {
+      throw new Error(error.message);
+    }
+  } else {
+    if (!data.session) {
+      throw new Error('Aktivasi gagal: sesi tidak terbentuk (cek penonaktifan email confirm)');
+    }
+    session = data.session;
   }
   const { error: rpcErr } = await supabase.rpc('app_claim_guru_account', { p_username: uname, p_key: key });
   if (rpcErr) {
     try { await supabase.auth.signOut(); } catch (e) {}
     throw new Error(rpcErr.message);
   }
-  return sbProfile(data.session);
+  return sbProfile(session);
 }
 
 /** List guru aktif — dipakai halaman /guru-masuk/:key. Di mode Supabase

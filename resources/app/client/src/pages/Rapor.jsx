@@ -104,6 +104,7 @@ export default function Rapor() {
             <h2 className="text-base font-extrabold text-white"><i className="bx bxs-file-doc text-brand-300"></i> Rapor Siswa</h2>
             <p className="mt-0.5 text-sm text-slate-400">
               Lengkapi kehadiran &amp; catatan wali, lalu cetak lembar rapor di bawah.
+              Semester di sini adalah label periode aktif pada lembar rapor; nilai belum dipisah per semester.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -124,7 +125,7 @@ export default function Rapor() {
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="field-label">Semester</label>
+            <label className="field-label">Semester (label rapor)</label>
             <select className="field" value={semesterSel} disabled={!isKepsekOps}
               onChange={e => setSemesterSel(e.target.value)}>
               {SEMESTER_LIST.map(s => <option key={s} value={s}>{s}</option>)}

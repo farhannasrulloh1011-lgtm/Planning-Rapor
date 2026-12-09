@@ -472,7 +472,7 @@ export async function logActivity(schoolId, userId, action, detail) {
 // ===========================================================================
 export async function sbUsers(schoolId) {
   const { data, error } = await supabase.from('users')
-    .select('id, username, display_name, role, is_active, guru_access, last_login, created_at')
+    .select('id, username, display_name, role, is_active, guru_access, last_login, created_at, auth_uid')
     .eq('school_id', schoolId).order('role').order('display_name');
   if (error) fail(error, 'users');
   return (data || []).map(u => {
@@ -517,11 +517,24 @@ export async function sbUpdateUser(schoolId, body, actorId) {
     if (!/^[a-z0-9._-]+$/.test(uname)) {
       throw new Error('Username hanya boleh huruf kecil, angka, titik, strip, atau garis bawah');
     }
-    const { data: dup, error: dupErr } = await supabase.from('users')
-      .select('id').eq('school_id', schoolId).eq('username', uname).maybeSingle();
-    if (dupErr) fail(dupErr, 'users');
-    if (dup && String(dup.id) !== String(id)) throw new Error('Username sudah digunakan');
-    patch.username = uname;
+    const { data: cur, error: curErr } = await supabase.from('users')
+      .select('id, username, auth_uid').eq('id', id).eq('school_id', schoolId).maybeSingle();
+    if (curErr) fail(curErr, 'users');
+    if (!cur) throw new Error('User tidak ditemukan');
+    const curUname = String(cur.username || '').toLowerCase();
+    // Akun yang sudah aktif login memakai email sintetis dari username saat
+    // aktivasi. Mengganti username di public.users saja akan membuat login
+    // berikutnya gagal ("Username atau password salah"), jadi kunci di sini.
+    if (cur.auth_uid && uname !== curUname) {
+      throw new Error('Username akun yang sudah aktif tidak dapat diubah. Ubah Nama Tampilan saja, atau nonaktifkan akun ini.');
+    }
+    if (uname !== curUname) {
+      const { data: dup, error: dupErr } = await supabase.from('users')
+        .select('id').eq('school_id', schoolId).eq('username', uname).maybeSingle();
+      if (dupErr) fail(dupErr, 'users');
+      if (dup && String(dup.id) !== String(id)) throw new Error('Username sudah digunakan');
+      patch.username = uname;
+    }
   }
   if (display_name !== undefined) patch.display_name = display_name;
   if (role !== undefined) patch.role = role;
@@ -551,17 +564,23 @@ export async function sbDeleteUser(schoolId, id, actorId) {
  * sbDeleteUser di atas yang hanya menonaktifkan (is_active=false).
  * Baris users benar-benar dihapus; baris teachers tidak ikut terhapus
  * (teachers.user_id menjadi NULL lewat FK ON DELETE SET NULL).
- * Pengaman: tidak boleh menghapus akun sendiri, dan tidak boleh
- * menghapus satu-satunya Operator aktif di sekolah.
+ * Pengaman: tidak boleh menghapus akun sendiri, tidak boleh menghapus
+ * satu-satunya Operator aktif, dan tidak boleh menghapus akun yang sudah
+ * aktif (auth_uid terisi) — menghapus barisnya saja akan meninggalkan akun
+ * Supabase Auth yatim yang memakai email sintetis username yang sama.
+ * Untuk akun aktif gunakan Nonaktif (sbDeleteUser).
  */
 export async function sbHardDeleteUser(schoolId, id, actorId) {
   if (!id) throw new Error('ID user diperlukan');
   if (String(actorId) === String(id)) throw new Error('Tidak dapat menghapus akun yang sedang digunakan');
   const { data: target, error: tErr } = await supabase.from('users')
-    .select('id, username, display_name, role')
+    .select('id, username, display_name, role, auth_uid')
     .eq('id', id).eq('school_id', schoolId).maybeSingle();
   if (tErr) fail(tErr, 'users');
   if (!target) throw new Error('User tidak ditemukan');
+  if (target.auth_uid) {
+    throw new Error('Akun ini sudah aktif dan tertaut ke login Supabase, jadi tidak dapat dihapus permanen dari sini. Gunakan Nonaktif untuk menonaktifkan akun.');
+  }
   if (target.role === 'operator') {
     const { data: ops, error: oErr } = await supabase.from('users')
       .select('id').eq('school_id', schoolId).eq('role', 'operator').eq('is_active', true);

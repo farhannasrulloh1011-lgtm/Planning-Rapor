@@ -94,7 +94,7 @@ export default function Pengguna() {
   };
   // Username hanya bisa diganti di mode Supabase (handler Express tidak
   // menerima perubahan username); mode Express tetap read-only saat edit.
-  const usernameReadOnly = !!editing && authMode !== 'supabase';
+  const usernameReadOnly = !!editing && (authMode !== 'supabase' || !!editing.auth_uid);
 
   const refresh = useCallback(async () => {
     setError(false);
@@ -268,7 +268,7 @@ export default function Pengguna() {
                   <td className="py-2 space-x-1 whitespace-nowrap">
                     <button onClick={() => openEdit(u)} className="px-2 py-1 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-700">Edit</button>
                     {!!u.is_active && <button onClick={() => nonaktifkan(u.id)} className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600">Nonaktif</button>}
-                    {authMode === 'supabase' && String(u.id) !== String((user && user.id) || '') && (
+                    {authMode === 'supabase' && !u.auth_uid && String(u.id) !== String((user && user.id) || '') && (
                       <button onClick={() => openHapus(u)} className="px-2 py-1 text-xs rounded-lg bg-red-700 text-white hover:bg-red-800" title="Hapus permanen">Hapus</button>
                     )}
                   </td>
@@ -301,9 +301,11 @@ export default function Pengguna() {
             <div className="col-span-2"><label className={labelCls}>Kelas (centang yang diampu)</label><KelasChecks value={form.kelas} onChange={(kelas) => setForm({ ...form, kelas })} /></div>
           )}
         </div>
-        {editing && authMode === 'supabase' && (
+        {editing && authMode === 'supabase' && (editing.auth_uid ? (
+          <p className="text-xs text-slate-400 mt-2">Username terkunci karena akun ini sudah aktif (login memakai username saat aktivasi). Nama tampilan tetap bisa diubah.</p>
+        ) : (
           <p className="text-xs text-slate-400 mt-2">Username bisa diubah — huruf kecil, angka, titik/strip/garis bawah, dan harus unik di sekolah ini.</p>
-        )}
+        ))}
       </Modal>
 
       {/* Verifikasi hapus permanen */}
