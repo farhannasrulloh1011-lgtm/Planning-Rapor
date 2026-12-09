@@ -42,7 +42,7 @@ export default function Layout({ children }) {
         className={
           'group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl px-3 py-2.5 text-left text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 ' +
           (active
-            ? 'border border-white/15 bg-white/10 font-semibold text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_10px_24px_-12px_rgb(37_99_235/0.65)] backdrop-blur-xl before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-brand-400 before:to-cyan-300'
+            ? 'border border-white/15 bg-white/10 font-semibold text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_10px_24px_-12px_rgb(62_82_245/0.65)] backdrop-blur-xl before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-gradient-to-b before:from-brand-400 before:to-violet-300'
             : enabled
               ? 'border border-transparent text-slate-400 hover:translate-x-0.5 hover:border-white/10 hover:bg-white/5 hover:text-white'
               : 'cursor-not-allowed border border-transparent text-slate-600 opacity-55')
@@ -50,14 +50,14 @@ export default function Layout({ children }) {
       >
         <span className={'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base leading-none transition duration-200 ' +
           (active
-            ? 'bg-gradient-to-br from-brand-600 to-cyan-500 text-white shadow-md shadow-brand-600/40'
+            ? 'bg-gradient-to-br from-brand-600 to-violet-500 text-white shadow-md shadow-brand-600/40'
             : 'bg-white/5 text-slate-400 group-hover:bg-white/10 group-hover:text-brand-200')}>
           <i className={icon}></i>
         </span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {badge != null && (
           <span className={'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold leading-tight ' +
-            (active ? 'bg-gradient-to-r from-brand-500 to-cyan-500 text-white' : 'border border-white/10 bg-white/5 text-slate-400')}>
+            (active ? 'bg-gradient-to-r from-brand-500 to-violet-500 text-white' : 'border border-white/10 bg-white/5 text-slate-400')}>
             {badge}
           </span>
         )}
@@ -72,11 +72,11 @@ export default function Layout({ children }) {
   );
 
   return (
-    <div className="relative isolate flex min-h-screen overflow-x-clip bg-slate-950 font-sans text-slate-100">
+    <div className="relative isolate flex min-h-screen overflow-x-clip bg-[#070709] font-sans text-slate-100">
       {/* Latar premium: glow brand yang bergerak sangat pelan (dimatikan saat print/reduced-motion). */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden" aria-hidden="true">
         <div className="animate-float-slow absolute -left-28 -top-32 h-96 w-96 rounded-full bg-brand-600/30 blur-3xl" />
-        <div className="animate-float-slow-reverse absolute -right-32 top-1/4 h-[28rem] w-[28rem] rounded-full bg-cyan-500/20 blur-3xl" />
+        <div className="animate-float-slow-reverse absolute -right-32 top-1/4 h-[28rem] w-[28rem] rounded-full bg-violet-600/20 blur-3xl" />
         <div className="animate-float-slow absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]" />
       </div>
@@ -87,12 +87,12 @@ export default function Layout({ children }) {
         (sidebarOpen ? 'translate-x-0' : '-translate-x-full')
       }>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 via-brand-500 to-cyan-400 font-extrabold tracking-tight text-white shadow-lg shadow-brand-600/40 ring-1 ring-white/25">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 via-brand-500 to-violet-400 font-extrabold tracking-tight text-white shadow-lg shadow-brand-600/40 ring-1 ring-white/25">
             PR
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-[15px] font-extrabold leading-tight text-white">
-              Planning <span className="bg-gradient-to-r from-brand-300 to-cyan-300 bg-clip-text text-transparent">Rapor</span>
+              Planning <span className="bg-gradient-to-r from-brand-300 to-violet-300 bg-clip-text text-transparent">Rapor</span>
             </h1>
             <div className="truncate text-xs text-slate-400" title={schoolName || ''}>
               {schoolName || 'Tahun Ajaran 26/27'}
@@ -143,7 +143,7 @@ export default function Layout({ children }) {
         {/* Identitas pengguna di kartu kaca bawah sidebar. */}
         <div className="p-3">
           <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.08)] backdrop-blur-xl">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-cyan-500 font-bold text-white shadow-md shadow-brand-600/40 ring-1 ring-white/25">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-violet-500 font-bold text-white shadow-md shadow-brand-600/40 ring-1 ring-white/25">
               {(username || 'O').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -204,7 +204,7 @@ export default function Layout({ children }) {
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-[#070709]/60 backdrop-blur-sm lg:hidden"
           aria-hidden="true"
         />
       )}

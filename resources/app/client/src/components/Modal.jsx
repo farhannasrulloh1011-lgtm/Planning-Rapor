@@ -17,7 +17,7 @@ export default function Modal({ open, title, onClose, children, footer }) {
   return (
     <div
       onClick={(e) => { if (e.target === e.currentTarget) onClose && onClose(); }}
-      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="presentation"
     >
       <div

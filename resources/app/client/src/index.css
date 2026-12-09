@@ -2,6 +2,9 @@
 
 /* ==========================================================================
    PLAR Design System — "premium dark glass".
+   Terinspirasi token aplikasi dark modern (canvas netral mendekati hitam,
+   brand indigo-violet, garis putih alpha tipis, radius pane 16px, glow
+   brand lembut) tanpa menyalin kode/aset referensi.
    Shell aplikasi (sidebar/header/latar) memakai kaca gelap + gradasi brand;
    permukaan kerja (kartu data, modal, form) memakai kaca terang agar
    tabel dan input tetap nyaman dibaca di terang ruangan sekolah.
@@ -11,17 +14,17 @@
   --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #e0e4ff;
+  --color-brand-200: #c3cbff;
+  --color-brand-300: #9aa8ff;
+  --color-brand-400: #7284ff;
+  --color-brand-500: #6557ff;
+  --color-brand-600: #3e52f5;
+  --color-brand-700: #2e3ced;
 
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 18px 40px -24px rgb(2 6 23 / 0.45);
-  --shadow-pop: 0 24px 64px -20px rgb(2 6 23 / 0.55);
+  --shadow-pop: 0 24px 64px -20px rgb(2 6 23 / 0.55), 0 0 90px -28px rgb(101 87 255 / 0.45);
 }
 
 @layer base {
@@ -33,13 +36,17 @@
   }
 
   body {
-    background-color: #050816;
+    background-color: #070709;
     background-image:
-      radial-gradient(900px 520px at 12% -8%, rgb(37 99 235 / 0.28), transparent 60%),
-      radial-gradient(760px 520px at 92% 8%, rgb(14 165 233 / 0.16), transparent 55%),
-      radial-gradient(820px 620px at 55% 110%, rgb(124 58 237 / 0.18), transparent 60%),
-      linear-gradient(180deg, #070d1f 0%, #050816 100%);
-    color: #e2e8f0;
+      radial-gradient(900px 520px at 50% -12%, rgb(62 82 245 / 0.22), transparent 62%),
+      radial-gradient(760px 520px at 92% 8%, rgb(101 87 255 / 0.14), transparent 58%),
+      radial-gradient(820px 620px at 55% 112%, rgb(125 53 241 / 0.13), transparent 62%),
+      linear-gradient(180deg, #09090d 0%, #070709 100%);
+    color: #f1f1f1;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
   }
 
   * {
@@ -54,14 +61,14 @@
   /* Scrollbar halus dan tidak mencolok di sidebar/modal/tabel. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgb(148 163 184 / 0.45) transparent;
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
   }
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   *::-webkit-scrollbar-thumb {
-    background: rgb(148 163 184 / 0.4);
+    background: rgb(255 255 255 / 0.16);
     border-radius: 999px;
   }
   *::-webkit-scrollbar-track {
@@ -76,7 +83,7 @@
   }
 
   .glass-dark {
-    @apply border border-white/10 bg-slate-950/55 shadow-pop backdrop-blur-2xl;
+    @apply border border-white/10 bg-[#0a0a10]/60 shadow-pop backdrop-blur-2xl;
   }
 
   .glass-light {

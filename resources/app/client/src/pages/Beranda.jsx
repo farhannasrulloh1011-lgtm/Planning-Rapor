@@ -197,7 +197,7 @@ export default function Beranda() {
             return (
               <div key={k.kelas} className="flex-1 flex flex-col items-center gap-1">
                 <div className="text-xs text-slate-500">{k.count}</div>
-                <div className="w-full max-w-10 rounded-t-xl transition-all duration-300" style={{ height: h + 'px', background: k.count > 0 ? 'linear-gradient(180deg,#3b82f6,#2563eb)' : '#e2e8f0' }}></div>
+                <div className="w-full max-w-10 rounded-t-xl transition-all duration-300" style={{ height: h + 'px', background: k.count > 0 ? 'linear-gradient(180deg,#6557ff,#3e52f5)' : '#e2e8f0' }}></div>
                 <div className="text-xs text-slate-500">Kelas {k.kelas}</div>
               </div>
             );
