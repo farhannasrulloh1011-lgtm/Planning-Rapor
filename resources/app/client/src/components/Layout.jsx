@@ -75,15 +75,15 @@ export default function Layout({ children }) {
     <div className="relative isolate flex min-h-screen overflow-x-clip bg-[#070709] font-sans text-slate-100">
       {/* Latar premium: glow brand yang bergerak sangat pelan (dimatikan saat print/reduced-motion). */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden" aria-hidden="true">
-        <div className="animate-float-slow absolute -left-28 -top-32 h-96 w-96 rounded-full bg-brand-600/30 blur-3xl" />
-        <div className="animate-float-slow-reverse absolute -right-32 top-1/4 h-[28rem] w-[28rem] rounded-full bg-violet-600/20 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-600/20 blur-3xl" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.035)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]" />
+        <div className="animate-float-slow absolute -left-28 -top-32 h-96 w-96 rounded-full bg-brand-600/20 blur-3xl" />
+        <div className="animate-float-slow-reverse absolute -right-32 top-1/4 h-[28rem] w-[28rem] rounded-full bg-violet-600/12 blur-3xl" />
+        <div className="animate-float-slow absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-600/10 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.022)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.022)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]" />
       </div>
 
       {/* Sidebar: drawer kaca gelap di tablet/HP, menempel tetap di desktop. */}
       <aside className={
-        'glass-dark fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[86vw] flex-col transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:translate-x-0 ' +
+        'glass-dark fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[86vw] flex-col transition-transform duration-300 ease-out print:hidden lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:translate-x-0 ' +
         (sidebarOpen ? 'translate-x-0' : '-translate-x-full')
       }>
         <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
@@ -194,7 +194,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="app-content mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
           <div key={page} className="animate-rise">
             {children}
           </div>

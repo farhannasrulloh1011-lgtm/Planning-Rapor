@@ -77,9 +77,9 @@
 }
 
 @layer components {
-  /* Permukaan kerja: kaca terang di atas latar gelap (tetap terbaca). */
+  /* Permukaan kerja utama: kaca gelap yang sama dengan shell. */
   .app-card {
-    @apply rounded-2xl border border-white/50 bg-white/90 shadow-card backdrop-blur-xl;
+    @apply rounded-2xl border border-white/10 bg-white/[0.06] text-slate-100 shadow-card backdrop-blur-xl;
   }
 
   .glass-dark {
@@ -188,6 +188,123 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+   Lapisan harmonisasi transisi (.app-content di Layout).
+   Halaman lama masih memakai utility terang (bg-white, text-slate-800,
+   border-slate-200, badge pastel). Blok ini memetakannya ke token
+   dark-glass yang sama agar seluruh area kerja terasa satu keluarga,
+   sebelum tiap halaman dimigrasi satu per satu ke .app-card/.field.
+   Hanya berlaku di dalam konten dashboard — layar publik/auth di luar
+   .app-content tidak tersentuh. Dihapus bertahap seiring migrasi halaman.
+   -------------------------------------------------------------------------- */
+.app-content .bg-white,
+.app-content .bg-slate-50,
+.app-content .bg-slate-50\/70 {
+  background-color: rgb(255 255 255 / 0.055) !important;
+}
+.app-content .bg-slate-100 {
+  background-color: rgb(255 255 255 / 0.08) !important;
+}
+.app-content .bg-blue-50,
+.app-content .bg-blue-100 { background-color: rgb(62 82 245 / 0.16) !important; }
+.app-content .bg-green-50,
+.app-content .bg-green-100,
+.app-content .bg-emerald-50,
+.app-content .bg-emerald-100 { background-color: rgb(16 185 129 / 0.15) !important; }
+.app-content .bg-amber-50,
+.app-content .bg-amber-100 { background-color: rgb(245 158 11 / 0.15) !important; }
+.app-content .bg-red-50,
+.app-content .bg-red-100 { background-color: rgb(239 68 68 / 0.15) !important; }
+.app-content .bg-violet-50,
+.app-content .bg-violet-100 { background-color: rgb(139 92 246 / 0.16) !important; }
+.app-content .bg-pink-50,
+.app-content .bg-pink-100 { background-color: rgb(236 72 153 / 0.15) !important; }
+.app-content .bg-sky-50 { background-color: rgb(14 165 233 / 0.15) !important; }
+
+.app-content .text-slate-900,
+.app-content .text-slate-800 { color: #f1f1f1 !important; }
+.app-content .text-slate-700 { color: #d5d9e2 !important; }
+.app-content .text-slate-600 { color: #a8b0bd !important; }
+.app-content .text-slate-500 { color: #8f98a8 !important; }
+.app-content .text-slate-400 { color: #798294 !important; }
+.app-content .text-blue-700,
+.app-content .text-blue-600 { color: #a5b4fc !important; }
+.app-content .text-green-700,
+.app-content .text-emerald-700 { color: #6ee7b7 !important; }
+.app-content .text-amber-700,
+.app-content .text-amber-600 { color: #fcd34d !important; }
+.app-content .text-red-700,
+.app-content .text-red-600,
+.app-content .text-red-500 { color: #fca5a5 !important; }
+.app-content .text-violet-700 { color: #c4b5fd !important; }
+
+.app-content .border-slate-100,
+.app-content .border-slate-200,
+.app-content .border-slate-300,
+.app-content .border-blue-100,
+.app-content .border-emerald-100,
+.app-content .border-amber-100,
+.app-content .border-red-100,
+.app-content .border-green-100 { border-color: rgb(255 255 255 / 0.09) !important; }
+
+.app-content .bg-blue-600 {
+  background-color: #3e52f5 !important;
+  background-image: linear-gradient(135deg, #3e52f5, #6557ff) !important;
+}
+.app-content .hover\:bg-blue-700:hover { background-color: #2e3ced !important; }
+.app-content .hover\:bg-slate-50:hover,
+.app-content .hover\:bg-slate-100:hover { background-color: rgb(255 255 255 / 0.055) !important; }
+.app-content .hover\:bg-blue-50:hover { background-color: rgb(62 82 245 / 0.14) !important; }
+
+.app-content input:not([type="checkbox"]):not([type="radio"]),
+.app-content select,
+.app-content textarea {
+  background-color: rgb(255 255 255 / 0.055) !important;
+  color: #f1f1f1 !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+.app-content input::placeholder,
+.app-content textarea::placeholder { color: #7c8598 !important; }
+.app-content input[type="checkbox"] { accent-color: #6557ff; }
+.app-content .field {
+  background-color: rgb(255 255 255 / 0.055) !important;
+  color: #f1f1f1 !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+.app-content .field:focus,
+.app-content input:focus,
+.app-content select:focus,
+.app-content textarea:focus {
+  border-color: rgb(101 87 255 / 0.65) !important;
+  box-shadow: 0 0 0 3px rgb(101 87 255 / 0.22) !important;
+}
+.app-content .field-label { color: #a8b0bd !important; }
+.app-content .btn-secondary,
+.app-content .icon-btn {
+  background-color: rgb(255 255 255 / 0.06) !important;
+  color: #e5e7eb !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+.app-content .btn-secondary:hover,
+.app-content .icon-btn:hover { background-color: rgb(255 255 255 / 0.1) !important; color: #fff !important; }
+.app-content .btn-ghost { color: #a8b0bd !important; }
+.app-content .btn-ghost:hover { background-color: rgb(255 255 255 / 0.07) !important; color: #fff !important; }
+.app-content .alert-error {
+  background-color: rgb(239 68 68 / 0.12) !important;
+  border-color: rgb(239 68 68 / 0.3) !important;
+  color: #fecaca !important;
+}
+.app-content .alert-success {
+  background-color: rgb(16 185 129 / 0.12) !important;
+  border-color: rgb(16 185 129 / 0.3) !important;
+  color: #a7f3d0 !important;
+}
+.app-content .modal-panel {
+  background-color: rgb(10 10 16 / 0.88) !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+  color: #f1f1f1 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
   .modal-panel,
@@ -205,5 +322,30 @@
   body {
     background: #fff !important;
     color: #1e293b;
+  }
+  /* Area konten kembali terang-putih untuk hasil cetak yang bersih. */
+  .app-content .bg-white,
+  .app-content .bg-slate-50,
+  .app-content .bg-slate-50\/70,
+  .app-content .bg-slate-100,
+  .app-content .app-card,
+  .app-content .modal-panel {
+    background-color: #fff !important;
+  }
+  .app-content .text-slate-900,
+  .app-content .text-slate-800 { color: #0f172a !important; }
+  .app-content .text-slate-700 { color: #334155 !important; }
+  .app-content .text-slate-600 { color: #475569 !important; }
+  .app-content .text-slate-500 { color: #64748b !important; }
+  .app-content .border-slate-100,
+  .app-content .border-slate-200,
+  .app-content .border-slate-300 { border-color: #e2e8f0 !important; }
+  .app-content input:not([type="checkbox"]):not([type="radio"]),
+  .app-content select,
+  .app-content textarea,
+  .app-content .field {
+    background-color: #fff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
   }
 }
