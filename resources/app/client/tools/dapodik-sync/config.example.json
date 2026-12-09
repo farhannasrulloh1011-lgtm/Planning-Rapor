@@ -1,0 +1,19 @@
+{
+  "dapodik": {
+    "baseUrl": "http://192.168.1.100:5774",
+    "npsn": "12345678",
+    "token": "ISI_TOKEN_DARI_MENU_WEB_SERVICE_LOKAL_DAPODIK"
+  },
+  "endpoints": {
+    "sekolah": "getSekolah",
+    "gtk": "getGtk",
+    "rombel": "getRombonganBelajar",
+    "siswa": "getPesertaDidik"
+  },
+  "supabase": {
+    "url": "https://xxxxxxxx.supabase.co",
+    "anonKey": "sb_publishable_... (dari resources/app/client/.env)",
+    "username": "operator",
+    "password": "password-akun-operator-PLAR"
+  }
+}

@@ -6,3 +6,7 @@
 # Build & dependencies (sudah di-ignore repo utama, dicatat ulang agar eksplisit)
 node_modules/
 dist/
+
+# === Konektor Dapodik lokal: kredensial & hasil tarikan jangan di-track ===
+tools/dapodik-sync/config.json
+tools/dapodik-sync/out/
