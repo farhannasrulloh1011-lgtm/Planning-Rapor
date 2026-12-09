@@ -24,3 +24,6 @@ node_modules/
 
 # === Bahan referensi (file DAPODIK asli — sengaja tidak di-track) ===
 Bahan/
+
+# === Hasil bongkaran installer e-Rapor (riset, jangan di-track) ===
+erapor-extracted/
