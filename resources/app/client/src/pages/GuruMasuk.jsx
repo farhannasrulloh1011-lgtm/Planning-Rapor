@@ -73,11 +73,11 @@ export default function GuruMasuk({ pageKey }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070709] p-4 text-slate-100">
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="animate-float-slow absolute -left-28 -top-28 h-96 w-96 rounded-full bg-emerald-600/30 blur-3xl" />
-        <div className="animate-float-slow-reverse absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-3xl" />
+        <div className="absolute -left-28 -top-28 h-96 w-96 rounded-full bg-emerald-600/30 blur-3xl" />
+        <div className="absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-3xl" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:54px_54px] [mask-image:radial-gradient(ellipse_65%_60%_at_50%_45%,black,transparent)]" />
       </div>
-      <div className="animate-rise relative z-10 w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-500 text-white flex items-center justify-center font-extrabold text-lg shadow-lg shadow-emerald-600/25">PR</div>
           <h1 className="text-xl font-extrabold text-white">Masuk sebagai <span className="bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">Guru</span></h1>

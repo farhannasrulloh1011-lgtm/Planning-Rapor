@@ -18,11 +18,11 @@ export default function Landing({ onPick }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070709] p-4 text-slate-100">
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="animate-float-slow absolute -left-28 -top-28 h-96 w-96 rounded-full bg-brand-600/35 blur-3xl" />
-        <div className="animate-float-slow-reverse absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-3xl" />
+        <div className="absolute -left-28 -top-28 h-96 w-96 rounded-full bg-brand-600/35 blur-3xl" />
+        <div className="absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-violet-600/25 blur-3xl" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:54px_54px] [mask-image:radial-gradient(ellipse_65%_60%_at_50%_45%,black,transparent)]" />
       </div>
-      <div className="animate-rise relative z-10 w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-500 text-white flex items-center justify-center font-extrabold text-xl shadow-lg shadow-brand-600/25">PR</div>
           <h1 className="text-2xl font-extrabold text-white">Planning <span className="bg-gradient-to-r from-brand-300 to-violet-300 bg-clip-text text-transparent">Rapor</span></h1>

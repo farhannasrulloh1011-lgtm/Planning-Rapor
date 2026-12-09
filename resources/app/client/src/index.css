@@ -42,8 +42,6 @@
       radial-gradient(760px 520px at 92% 8%, rgb(101 87 255 / 0.14), transparent 58%),
       radial-gradient(820px 620px at 55% 112%, rgb(125 53 241 / 0.13), transparent 62%),
       linear-gradient(180deg, #09090d 0%, #070709 100%);
-    background-size: 180% 180%, 160% 160%, 200% 200%, 100% 100%;
-    animation: aurora-pan 26s ease-in-out infinite alternate;
     color: #f1f1f1;
   }
 
@@ -96,12 +94,6 @@
 
   .app-card:hover::after {
     transform: translateX(130%);
-  }
-
-  .conic-halo {
-    background: conic-gradient(from 0deg, transparent, rgb(62 82 245 / 0.5), transparent 28%, rgb(101 87 255 / 0.45) 48%, transparent 68%, rgb(125 53 241 / 0.35) 84%, transparent);
-    -webkit-mask-image: radial-gradient(circle, black 0%, transparent 68%);
-    mask-image: radial-gradient(circle, black 0%, transparent 68%);
   }
 
   .glass-dark {
@@ -177,22 +169,6 @@
     animation: modal-in 0.24s cubic-bezier(0.21, 1.02, 0.73, 1) both;
   }
 
-  .animate-rise {
-    animation: rise 0.45s cubic-bezier(0.21, 1.02, 0.73, 1);
-  }
-
-  .animate-float-slow {
-    animation: float-slow 16s ease-in-out infinite;
-  }
-
-  .animate-float-slow-reverse {
-    animation: float-slow 20s ease-in-out infinite reverse;
-  }
-
-  .animate-spin-slower {
-    animation: spin-slow 48s linear infinite;
-  }
-
   @keyframes modal-fade {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -201,25 +177,6 @@
   @keyframes modal-in {
     from { opacity: 0; transform: translateY(14px) scale(0.975); }
     to { opacity: 1; transform: translateY(0) scale(1); }
-  }
-
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @keyframes float-slow {
-    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-    50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
-  }
-
-  @keyframes spin-slow {
-    to { transform: rotate(360deg); }
-  }
-
-  @keyframes aurora-pan {
-    from { background-position: 0% 18%, 82% 0%, 50% 100%, 0 0; }
-    to { background-position: 34% 62%, 58% 34%, 72% 88%, 0 0; }
   }
 }
 
@@ -357,13 +314,8 @@
 .app-content .rapor-paper .bg-slate-50 { background-color: #f8fafc !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  body,
   .modal-backdrop,
-  .modal-panel,
-  .animate-rise,
-  .animate-float-slow,
-  .animate-float-slow-reverse,
-  .animate-spin-slower {
+  .modal-panel {
     animation: none;
   }
   .app-card::after {

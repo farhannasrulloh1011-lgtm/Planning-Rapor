@@ -73,14 +73,7 @@ export default function Layout({ children }) {
 
   return (
     <div className="relative isolate flex min-h-screen overflow-x-clip bg-[#070709] font-sans text-slate-100">
-      {/* Latar premium: glow brand yang bergerak sangat pelan (dimatikan saat print/reduced-motion). */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden" aria-hidden="true">
-        <div className="animate-float-slow absolute -left-28 -top-32 h-96 w-96 rounded-full bg-brand-600/20 blur-3xl" />
-        <div className="animate-float-slow-reverse absolute -right-32 top-1/4 h-[28rem] w-[28rem] rounded-full bg-violet-600/12 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-600/10 blur-3xl" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.022)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.022)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]" />
-        <div className="conic-halo animate-spin-slower absolute -top-80 left-1/2 -ml-[360px] h-[720px] w-[720px] rounded-full opacity-25 blur-2xl" />
-      </div>
+      {/* Latar statis berasal dari body CSS (tanpa animasi kontinu agar ringan). */}
 
       {/* Sidebar: drawer kaca gelap di tablet/HP, menempel tetap di desktop. */}
       <aside className={
@@ -197,7 +190,7 @@ export default function Layout({ children }) {
         </header>
 
         <main className="app-content mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
-          <div key={page} className="animate-rise">
+          <div key={page}>
             {children}
           </div>
         </main>
