@@ -1,17 +1,37 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { KELAS_LIST, genId } from '../helpers.js';
 import Modal from '../components/Modal.jsx';
 
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
-const EMPTY = { id: '', nama: '', nip: '', kelas: '', jumlahSiswa: '', jenis: 'wali_kelas', mapelId: '' };
+const EMPTY = { id: '', nama: '', nip: '', kelas: '', kelasMode: 'dapodik', jumlahSiswa: '', jenis: 'wali_kelas', mapelId: '' };
 
 export default function Guru() {
   const { data, setData, save } = useApp();
   const guru = data?.guru || [];
   const mapel = data?.mapel || [];
+  const siswa = data?.siswa || [];
   const getMapel = (id) => mapel.find(m => m.id === id);
+
+  // Rombel yang benar-benar ada di data siswa (hasil sinkron/impor Dapodik).
+  const rombelOptions = useMemo(() => {
+    const unik = [...new Set(siswa.map(s => String(s.kelas || '').trim()).filter(Boolean))];
+    return unik.sort((a, b) => (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b));
+  }, [siswa]);
+  const dapodikOptions = rombelOptions.length ? rombelOptions : KELAS_LIST;
+  const modeForKelas = (value) => {
+    const v = String(value || '').trim();
+    if (!v) return 'dapodik';
+    return dapodikOptions.includes(v) ? 'dapodik' : 'manual';
+  };
+  const setKelasMode = (mode) => setForm(f => ({
+    ...f,
+    kelasMode: mode,
+    kelas: mode === 'dapodik'
+      ? (dapodikOptions.includes(String(f.kelas || '').trim()) ? f.kelas : (dapodikOptions[0] || ''))
+      : f.kelas
+  }));
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null); // null = tambah
@@ -22,7 +42,7 @@ export default function Guru() {
 
   const openModal = (g) => {
     setEditing(g || null);
-    setForm(g ? { id: g.id, nama: g.nama || '', nip: g.nip || '', kelas: g.kelas || '', jumlahSiswa: g.jumlahSiswa || '', jenis: g.jenis || 'wali_kelas', mapelId: g.mapelId || '' } : { ...EMPTY });
+    setForm(g ? { id: g.id, nama: g.nama || '', nip: g.nip || '', kelas: g.kelas || '', kelasMode: modeForKelas(g.kelas), jumlahSiswa: g.jumlahSiswa || '', jenis: g.jenis || 'wali_kelas', mapelId: g.mapelId || '' } : { ...EMPTY });
     setOpen(true);
   };
 
@@ -32,7 +52,7 @@ export default function Guru() {
     const jenis = form.jenis;
     const o = {
       nama: n, nip: (form.nip || '').trim(),
-      kelas: jenis === 'wali_kelas' ? form.kelas : '',
+      kelas: jenis === 'wali_kelas' ? String(form.kelas || '').trim() : '',
       jumlahSiswa: parseInt(form.jumlahSiswa) || 0,
       waliKelas: jenis === 'wali_kelas', jenis,
       mapelId: jenis === 'guru_mapel' ? form.mapelId : ''
@@ -108,10 +128,35 @@ export default function Guru() {
             </select></div>
           <div><label className={labelCls}>Jml Siswa</label><input type="number" min="0" className={inputCls} value={form.jumlahSiswa} onChange={e => setForm({ ...form, jumlahSiswa: e.target.value })} /></div>
           {form.jenis === 'wali_kelas' ? (
-            <div><label className={labelCls}>Kelas</label>
-              <select className={inputCls} value={form.kelas} onChange={e => setForm({ ...form, kelas: e.target.value })}>
-                <option value="">-</option>{KELAS_LIST.map(k => <option key={k} value={k}>Kelas {k}</option>)}
-              </select></div>
+            <div className="col-span-2"><label className={labelCls}>Kelas</label>
+              <div className="mb-2 flex gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Sumber kelas wali">
+                <button type="button" onClick={() => setKelasMode('dapodik')} aria-pressed={form.kelasMode === 'dapodik'}
+                  className={'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition ' +
+                    (form.kelasMode === 'dapodik' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900')}>
+                  <i className="bx bx-check-circle leading-none"></i> Sesuai Dapodik
+                </button>
+                <button type="button" onClick={() => setKelasMode('manual')} aria-pressed={form.kelasMode === 'manual'}
+                  className={'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition ' +
+                    (form.kelasMode === 'manual' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900')}>
+                  <i className="bx bx-edit leading-none"></i> Input Manual
+                </button>
+              </div>
+              {form.kelasMode === 'manual' ? (
+                <input className={inputCls} value={form.kelas} placeholder="Nama rombel, contoh: 1A"
+                  onChange={e => setForm({ ...form, kelas: e.target.value })} />
+              ) : (
+                <>
+                  <select className={inputCls} value={form.kelas} onChange={e => setForm({ ...form, kelas: e.target.value })}>
+                    <option value="">-</option>
+                    {dapodikOptions.map(k => <option key={k} value={k}>Kelas {k}</option>)}
+                    {form.kelas && !dapodikOptions.includes(String(form.kelas).trim()) && <option value={form.kelas}>{form.kelas}</option>}
+                  </select>
+                  {!rombelOptions.length && (
+                    <p className="mt-1 text-xs text-slate-400">Belum ada rombel dari data siswa; ditampilkan kelas 1–6.</p>
+                  )}
+                </>
+              )}
+            </div>
           ) : (
             <div><label className={labelCls}>Mapel yang Diampu</label>
               <select className={inputCls} value={form.mapelId} onChange={e => setForm({ ...form, mapelId: e.target.value })}>

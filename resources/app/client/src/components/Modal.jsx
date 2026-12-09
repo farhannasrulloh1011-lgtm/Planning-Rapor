@@ -1,5 +1,14 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
+/**
+ * Modal dialog bersama.
+ * Di-render lewat portal ke <body> agar positioning `fixed` selalu relatif
+ * ke viewport — tidak terpengaruh ancestor ber-transform (mis. animasi
+ * masuk halaman), yang sebelumnya membuat kartu modal tidak presisi di
+ * tengah. Kelas `app-content` pada backdrop mempertahankan harmonisasi
+ * dark-glass untuk panel dan isi modal.
+ */
 export default function Modal({ open, title, onClose, children, footer }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -14,10 +23,10 @@ export default function Modal({ open, title, onClose, children, footer }) {
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div
       onClick={(e) => { if (e.target === e.currentTarget) onClose && onClose(); }}
-      className="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="modal-backdrop app-content fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="presentation"
     >
       <div
@@ -45,6 +54,7 @@ export default function Modal({ open, title, onClose, children, footer }) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

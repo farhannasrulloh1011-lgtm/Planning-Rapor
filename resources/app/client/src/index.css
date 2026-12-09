@@ -178,7 +178,7 @@
   }
 
   .animate-rise {
-    animation: rise 0.45s cubic-bezier(0.21, 1.02, 0.73, 1) both;
+    animation: rise 0.45s cubic-bezier(0.21, 1.02, 0.73, 1);
   }
 
   .animate-float-slow {
