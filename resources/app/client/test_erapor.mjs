@@ -1,5 +1,7 @@
 // Test jembatan e-Rapor (lib/erapor.js) + logika nilai yang dipakai.
 // Jalankan: node test_erapor.mjs
+import fs from 'node:fs';
+import * as XLSX from 'xlsx';
 import { detectTemplateColumns, fillRaporTemplate, raporValuesFor } from './src/lib/erapor.js';
 
 let pass = 0, fail = 0;
@@ -88,6 +90,34 @@ ok('tanpa filter kelas -> semua siswa', raporValuesFor(data, '', 'm4').length ==
 // --- ujung ke ujung: PLAR -> template e-Rapor ---
 const { rows: akhir, stats: st2 } = fillRaporTemplate(template, raporValuesFor(data, '1', 'm4'));
 ok('e2e: nilai Ahmad masuk ke template', akhir[4][4] === 87 && st2.filled === 1);
+
+// ---------------------------------------------------------------------------
+// TEMPLATE ASLI e-Rapor 2025.1 (testdata/template_nilai_erapor.xlsx,
+// diunduh langsung dari aplikasi e-Rapor lokal; berisi siswa contoh fiktif).
+// Kolom: NO, NILRPT..., NISN, NAMA SISWA, NILAI RAPOR, kolom TP, TR/OP/NILAI.
+// ---------------------------------------------------------------------------
+const wbAsli = XLSX.read(fs.readFileSync(new URL('./testdata/template_nilai_erapor.xlsx', import.meta.url)), { type: 'buffer' });
+const rowsAsli = XLSX.utils.sheet_to_json(wbAsli.Sheets[wbAsli.SheetNames[0]], { header: 1 });
+const dataAsli = {
+  sekolah: { bobotNilai: { harian: 50, pts: 30, pas: 20 } },
+  siswa: [
+    { id: 's1', nama: 'Ahmad Fauzi', kelas: '1', nisn: '1111111111', nis: '1001' },
+    { id: 's2', nama: 'Budi Santoso', kelas: '1', nisn: '2222222222', nis: '1002' },
+    { id: 's3', nama: 'Citra Dewi', kelas: '1', nisn: '3333333333', nis: '1003' }
+  ],
+  nilai: {
+    harian: { 's1_m4': { nilai: [80, 90] }, 's2_m4': { nilai: [70] } },
+    pts: { 's1_m4': { nilai: [100] }, 's2_m4': { nilai: [60] } },
+    pas: { 's1_m4': { nilai: [70] }, 's2_m4': { nilai: [50] } }
+  }
+};
+const asli = fillRaporTemplate(rowsAsli, raporValuesFor(dataAsli, '1', 'm4'));
+ok('template ASLI: kolom dikenali sebagai NILAI RAPOR', asli.stats.nilaiLabel === 'NILAI RAPOR');
+ok('template ASLI: 2 siswa terisi dari 3', asli.stats.filled === 2 && asli.stats.templateRows === 3);
+ok('template ASLI: Ahmad = 87', asli.rows[6][6] === 87);
+ok('template ASLI: Budi = 63', asli.rows[7][6] === 63);
+ok('template ASLI: Citra tetap kosong', asli.rows[8][6] == null);
+ok('template ASLI: keterangan TP tidak diubah', asli.rows[4][7] === rowsAsli[4][7]);
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);
