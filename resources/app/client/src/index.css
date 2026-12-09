@@ -42,6 +42,8 @@
       radial-gradient(760px 520px at 92% 8%, rgb(101 87 255 / 0.14), transparent 58%),
       radial-gradient(820px 620px at 55% 112%, rgb(125 53 241 / 0.13), transparent 62%),
       linear-gradient(180deg, #09090d 0%, #070709 100%);
+    background-size: 180% 180%, 160% 160%, 200% 200%, 100% 100%;
+    animation: aurora-pan 26s ease-in-out infinite alternate;
     color: #f1f1f1;
   }
 
@@ -79,7 +81,41 @@
 @layer components {
   /* Permukaan kerja utama: kaca gelap yang sama dengan shell. */
   .app-card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.06] text-slate-100 shadow-card backdrop-blur-xl;
+    @apply relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.06] text-slate-100 shadow-card backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:shadow-pop;
+  }
+
+  .app-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 32%, rgb(255 255 255 / 0.09) 48%, transparent 64%);
+    transform: translateX(-130%);
+    transition: transform 0.8s ease;
+  }
+
+  .app-card:hover::after {
+    transform: translateX(130%);
+  }
+
+  .conic-halo {
+    background: conic-gradient(from 0deg, transparent, rgb(62 82 245 / 0.5), transparent 28%, rgb(101 87 255 / 0.45) 48%, transparent 68%, rgb(125 53 241 / 0.35) 84%, transparent);
+    -webkit-mask-image: radial-gradient(circle, black 0%, transparent 68%);
+    mask-image: radial-gradient(circle, black 0%, transparent 68%);
+  }
+
+  .cursor-spotlight {
+    background: radial-gradient(circle, rgb(101 87 255 / 0.20) 0%, rgb(62 82 245 / 0.10) 38%, transparent 68%);
+    filter: blur(2px);
+    mix-blend-mode: screen;
+    will-change: transform, opacity;
+  }
+
+  .cursor-ring {
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: radial-gradient(circle, rgb(255 255 255 / 0.07), transparent 65%);
+    mix-blend-mode: screen;
+    will-change: transform, opacity;
   }
 
   .glass-dark {
@@ -100,7 +136,7 @@
   }
 
   .btn-primary {
-    @apply bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30 hover:shadow-brand-500/40 hover:brightness-110 active:scale-[0.99];
+    @apply bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30 hover:-translate-y-px hover:shadow-brand-500/40 hover:brightness-110 active:scale-[0.99];
   }
 
   .btn-secondary {
@@ -116,7 +152,7 @@
   }
 
   .btn-success {
-    @apply bg-gradient-to-br from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 active:scale-[0.99];
+    @apply bg-gradient-to-br from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-600/25 hover:-translate-y-px hover:brightness-110 active:scale-[0.99];
   }
 
   .btn-ghost {
@@ -167,6 +203,10 @@
     animation: float-slow 20s ease-in-out infinite reverse;
   }
 
+  .animate-spin-slower {
+    animation: spin-slow 48s linear infinite;
+  }
+
   @keyframes modal-fade {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -185,6 +225,15 @@
   @keyframes float-slow {
     0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
     50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
+  }
+
+  @keyframes spin-slow {
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes aurora-pan {
+    from { background-position: 0% 18%, 82% 0%, 50% 100%, 0 0; }
+    to { background-position: 34% 62%, 58% 34%, 72% 88%, 0 0; }
   }
 }
 
@@ -306,12 +355,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body,
   .modal-backdrop,
   .modal-panel,
   .animate-rise,
   .animate-float-slow,
-  .animate-float-slow-reverse {
+  .animate-float-slow-reverse,
+  .animate-spin-slower {
     animation: none;
+  }
+  .app-card::after {
+    transition: none;
   }
 }
 
@@ -322,6 +376,7 @@
   body {
     background: #fff !important;
     color: #1e293b;
+    animation: none !important;
   }
   /* Area konten kembali terang-putih untuk hasil cetak yang bersih. */
   .app-content .bg-white,
