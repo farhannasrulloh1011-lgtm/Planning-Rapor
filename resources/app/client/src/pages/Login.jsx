@@ -53,15 +53,20 @@ export default function Login({ roleId = 'operator', onBack, onGoRegister }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-sky-50 p-4">
-      <div className="w-full max-w-md">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 p-4 text-slate-100">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="animate-float-slow absolute -left-28 -top-28 h-96 w-96 rounded-full bg-brand-600/35 blur-3xl" />
+        <div className="animate-float-slow-reverse absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-cyan-500/25 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:54px_54px] [mask-image:radial-gradient(ellipse_65%_60%_at_50%_45%,black,transparent)]" />
+      </div>
+      <div className="animate-rise relative z-10 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-500 text-white flex items-center justify-center font-extrabold text-lg shadow-lg shadow-brand-600/25">PR</div>
-          <h1 className="text-xl font-bold text-slate-800">Masuk sebagai <span className="text-blue-600">{role.label}</span></h1>
-          <p className="text-sm text-slate-500">{role.desc}</p>
+          <h1 className="text-xl font-extrabold text-white">Masuk sebagai <span className="bg-gradient-to-r from-brand-300 to-cyan-300 bg-clip-text text-transparent">{role.label}</span></h1>
+          <p className="text-sm text-slate-400">{role.desc}</p>
         </div>
 
-        <div className="bg-white rounded-[24px] shadow-xl shadow-slate-900/5 border border-slate-200/80 overflow-hidden">
+        <div className="glass-light rounded-[24px] overflow-hidden">
           <div className="p-5">
             {msg && (
               <div className={'mb-4 ' +

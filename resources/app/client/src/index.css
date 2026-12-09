@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   PLAR Design System — fondasi visual "bersih modern".
-   Token di @theme dipakai utility Tailwind (bg-brand-600, font-sans, dst).
-   Komponen bersama (.btn-*, .field, .app-card) dipakai bertahap per halaman
-   supaya halaman lama tidak perlu diubah sekaligus.
+   PLAR Design System — "premium dark glass".
+   Shell aplikasi (sidebar/header/latar) memakai kaca gelap + gradasi brand;
+   permukaan kerja (kartu data, modal, form) memakai kaca terang agar
+   tabel dan input tetap nyaman dibaca di terang ruangan sekolah.
+   Komponen dibagikan bertahap per halaman lewat kelas di bawah ini.
    ========================================================================== */
 @theme {
   --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system,
@@ -19,20 +20,26 @@
   --color-brand-600: #2563eb;
   --color-brand-700: #1d4ed8;
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 28px -18px rgb(15 23 42 / 0.18);
-  --shadow-pop: 0 18px 48px -16px rgb(15 23 42 / 0.28);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 18px 40px -24px rgb(2 6 23 / 0.45);
+  --shadow-pop: 0 24px 64px -20px rgb(2 6 23 / 0.55);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    color-scheme: dark;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
-    background: #f8fafc;
-    color: #1e293b;
+    background-color: #050816;
+    background-image:
+      radial-gradient(900px 520px at 12% -8%, rgb(37 99 235 / 0.28), transparent 60%),
+      radial-gradient(760px 520px at 92% 8%, rgb(14 165 233 / 0.16), transparent 55%),
+      radial-gradient(820px 620px at 55% 110%, rgb(124 58 237 / 0.18), transparent 60%),
+      linear-gradient(180deg, #070d1f 0%, #050816 100%);
+    color: #e2e8f0;
   }
 
   * {
@@ -40,21 +47,21 @@
   }
 
   ::selection {
-    background: var(--color-brand-200);
-    color: #1e3a8a;
+    background: var(--color-brand-500);
+    color: #fff;
   }
 
   /* Scrollbar halus dan tidak mencolok di sidebar/modal/tabel. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: rgb(148 163 184 / 0.45) transparent;
   }
   *::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   *::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: rgb(148 163 184 / 0.4);
     border-radius: 999px;
   }
   *::-webkit-scrollbar-track {
@@ -63,8 +70,17 @@
 }
 
 @layer components {
+  /* Permukaan kerja: kaca terang di atas latar gelap (tetap terbaca). */
   .app-card {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
+    @apply rounded-2xl border border-white/50 bg-white/90 shadow-card backdrop-blur-xl;
+  }
+
+  .glass-dark {
+    @apply border border-white/10 bg-slate-950/55 shadow-pop backdrop-blur-2xl;
+  }
+
+  .glass-light {
+    @apply border border-white/50 bg-white/90 shadow-pop backdrop-blur-xl;
   }
 
   .btn-primary,
@@ -73,11 +89,11 @@
   .btn-danger-soft,
   .btn-success,
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .btn-primary {
-    @apply bg-brand-600 text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 active:scale-[0.99];
+    @apply bg-gradient-to-br from-brand-600 to-brand-500 text-white shadow-lg shadow-brand-600/30 hover:shadow-brand-500/40 hover:brightness-110 active:scale-[0.99];
   }
 
   .btn-secondary {
@@ -85,7 +101,7 @@
   }
 
   .btn-danger {
-    @apply bg-red-600 text-white shadow-sm shadow-red-600/20 hover:bg-red-700;
+    @apply bg-gradient-to-br from-red-600 to-red-500 text-white shadow-lg shadow-red-600/25 hover:brightness-110;
   }
 
   .btn-danger-soft {
@@ -93,7 +109,7 @@
   }
 
   .btn-success {
-    @apply bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 active:scale-[0.99];
+    @apply bg-gradient-to-br from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 active:scale-[0.99];
   }
 
   .btn-ghost {
@@ -105,7 +121,7 @@
   }
 
   .icon-btn {
-    @apply inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .field {
@@ -125,11 +141,23 @@
   }
 
   .modal-backdrop {
-    animation: modal-fade 0.16s ease-out both;
+    animation: modal-fade 0.18s ease-out both;
   }
 
   .modal-panel {
-    animation: modal-in 0.18s cubic-bezier(0.21, 1.02, 0.73, 1) both;
+    animation: modal-in 0.24s cubic-bezier(0.21, 1.02, 0.73, 1) both;
+  }
+
+  .animate-rise {
+    animation: rise 0.45s cubic-bezier(0.21, 1.02, 0.73, 1) both;
+  }
+
+  .animate-float-slow {
+    animation: float-slow 16s ease-in-out infinite;
+  }
+
+  .animate-float-slow-reverse {
+    animation: float-slow 20s ease-in-out infinite reverse;
   }
 
   @keyframes modal-fade {
@@ -138,14 +166,37 @@
   }
 
   @keyframes modal-in {
-    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    from { opacity: 0; transform: translateY(14px) scale(0.975); }
     to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes float-slow {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
-  .modal-panel {
+  .modal-panel,
+  .animate-rise,
+  .animate-float-slow,
+  .animate-float-slow-reverse {
     animation: none;
+  }
+}
+
+@media print {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: #fff !important;
+    color: #1e293b;
   }
 }

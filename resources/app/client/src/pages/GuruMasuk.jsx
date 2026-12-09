@@ -71,17 +71,22 @@ export default function GuruMasuk({ pageKey }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-4">
-      <div className="w-full max-w-md">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-950 p-4 text-slate-100">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="animate-float-slow absolute -left-28 -top-28 h-96 w-96 rounded-full bg-emerald-600/30 blur-3xl" />
+        <div className="animate-float-slow-reverse absolute -bottom-36 -right-24 h-[26rem] w-[26rem] rounded-full bg-cyan-500/25 blur-3xl" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:54px_54px] [mask-image:radial-gradient(ellipse_65%_60%_at_50%_45%,black,transparent)]" />
+      </div>
+      <div className="animate-rise relative z-10 w-full max-w-md">
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-500 text-white flex items-center justify-center font-extrabold text-lg shadow-lg shadow-emerald-600/25">PR</div>
-          <h1 className="text-xl font-bold text-slate-800">Masuk sebagai <span className="text-emerald-600">Guru</span></h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-xl font-extrabold text-white">Masuk sebagai <span className="bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">Guru</span></h1>
+          <p className="text-sm text-slate-400 mt-1">
             {isSb ? 'Pilih nama Anda, buat password sekali, lalu langsung masuk.' : 'Pilih akun Anda untuk melanjutkan'}
           </p>
         </div>
 
-        <div className="bg-white rounded-[24px] shadow-xl shadow-slate-900/5 border border-slate-200/80 p-5">
+        <div className="glass-light rounded-[24px] p-5">
           {err && (
             <div className="alert-error mb-4" role="alert">{err}</div>
           )}
