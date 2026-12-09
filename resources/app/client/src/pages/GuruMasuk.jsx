@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { listGuru, guruLoginByKey, activateGuruAccount, authMode } from '../auth.js';
 
-const inputCls = 'w-full px-3 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200';
-const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
-
 /**
  * Halaman magic-link guru — pengganti views/guru_masuk.ejs.
  * Dibuka dari URL /guru-masuk/:key.
@@ -77,16 +74,16 @@ export default function GuruMasuk({ pageKey }) {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
-          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-lg shadow-emerald-200">PR</div>
+          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-500 text-white flex items-center justify-center font-extrabold text-lg shadow-lg shadow-emerald-600/25">PR</div>
           <h1 className="text-xl font-bold text-slate-800">Masuk sebagai <span className="text-emerald-600">Guru</span></h1>
           <p className="text-sm text-slate-500 mt-1">
             {isSb ? 'Pilih nama Anda, buat password sekali, lalu langsung masuk.' : 'Pilih akun Anda untuk melanjutkan'}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-5">
+        <div className="bg-white rounded-[24px] shadow-xl shadow-slate-900/5 border border-slate-200/80 p-5">
           {err && (
-            <div className="mb-4 px-3 py-2 rounded-lg text-sm bg-red-50 text-red-700">{err}</div>
+            <div className="alert-error mb-4" role="alert">{err}</div>
           )}
 
           {picked && isSb ? (
@@ -100,23 +97,22 @@ export default function GuruMasuk({ pageKey }) {
               </p>
               <div className="space-y-3">
                 <div>
-                  <label className={labelCls}>Password Baru (min. 6 karakter)</label>
+                  <label className="field-label">Password Baru (min. 6 karakter)</label>
                   <input type="password" required minLength={6} autoComplete="new-password"
-                    className={inputCls} value={password} onChange={e => setPassword(e.target.value)} />
+                    className="field" value={password} onChange={e => setPassword(e.target.value)} />
                 </div>
                 <div>
-                  <label className={labelCls}>Ulangi Password</label>
+                  <label className="field-label">Ulangi Password</label>
                   <input type="password" required minLength={6} autoComplete="new-password"
-                    className={inputCls} value={confirmPw} onChange={e => setConfirmPw(e.target.value)} />
+                    className="field" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} />
                 </div>
               </div>
               <div className="flex gap-2 mt-4">
                 <button type="button" disabled={busy} onClick={() => { setPicked(null); setErr(null); }}
-                  className="px-4 py-2.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-60">
+                  className="btn-secondary">
                   &larr; Kembali
                 </button>
-                <button type="submit" disabled={busy}
-                  className="flex-1 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60">
+                <button type="submit" disabled={busy} className="btn-success flex-1">
                   {busy ? 'Mengaktifkan...' : 'Buat Password & Masuk'}
                 </button>
               </div>
@@ -131,7 +127,7 @@ export default function GuruMasuk({ pageKey }) {
             <div className="space-y-2">
               {gurus.map(g => (
                 <button key={g.id} onClick={() => pick(g)} disabled={busy || (isSb && g.claimed)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-slate-200 text-left hover:border-emerald-400 hover:bg-emerald-50 disabled:opacity-60 transition">
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:-translate-y-px hover:border-emerald-300 hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 disabled:translate-y-0 disabled:opacity-60">
                   <span className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 text-white flex items-center justify-center text-sm font-semibold flex-shrink-0">
                     {(g.nama || '?').charAt(0).toUpperCase()}
                   </span>

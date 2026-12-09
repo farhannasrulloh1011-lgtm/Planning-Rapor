@@ -18,7 +18,9 @@
     "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs && node test_mapel.mjs && node test_erapor.mjs && node tools/dapodik-sync/test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
+    "boxicons": "^2.1.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "xlsx": "^0.18.5"

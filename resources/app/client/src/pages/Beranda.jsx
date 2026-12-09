@@ -4,7 +4,6 @@ import { apiGet } from '../api.js';
 import { KELAS_LIST, ASSESS_TYPES, findGuruForUser } from '../helpers.js';
 import ProfilSekolahModal from '../components/ProfilSekolahModal.jsx';
 
-const CLASS_COLORS = ['#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#f97316'];
 const progressColor = (v, threshold = 75) => v >= threshold ? '#10b981' : v >= 1 ? '#f59e0b' : '#ef4444';
 
 function Monitoring({ data }) {
@@ -45,10 +44,10 @@ function Sanitizer() {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+    <div className="app-card p-5">
       <div className="flex items-center justify-between mb-2">
         <div className="font-semibold text-slate-800"><i className="bx bxs-shield text-amber-500"></i> Data Sanitizer</div>
-        <button onClick={pindai} disabled={scanning} className="px-3 py-1.5 text-sm rounded-lg bg-orange-500 text-white hover:bg-orange-600 disabled:opacity-50">
+        <button onClick={pindai} disabled={scanning} className="btn-secondary btn-sm border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100">
           <i className="bx bx-search-alt"></i> {scanning ? 'Memindai...' : 'Pindai Data'}
         </button>
       </div>
@@ -145,22 +144,22 @@ export default function Beranda() {
   const tingkatKelas = KELAS_LIST.filter(k => perKelas[k]).length;
 
   const stats = [
-    { n: filteredSiswa.length, label: 'Siswa', c: 'bg-blue-500' },
-    { n: guru.length, label: 'Guru', c: 'bg-amber-500' },
-    { n: mapel.length, label: 'Mapel', c: 'bg-emerald-500' },
-    { n: totalNilai, label: 'Entri Nilai', c: 'bg-violet-500' },
-    { n: tingkatKelas, label: 'Tingkat Kelas', c: 'bg-pink-500' }
+    { n: filteredSiswa.length, label: 'Siswa', c: 'border-blue-100 bg-blue-50 text-blue-700' },
+    { n: guru.length, label: 'Guru', c: 'border-amber-100 bg-amber-50 text-amber-700' },
+    { n: mapel.length, label: 'Mapel', c: 'border-emerald-100 bg-emerald-50 text-emerald-700' },
+    { n: totalNilai, label: 'Entri Nilai', c: 'border-violet-100 bg-violet-50 text-violet-700' },
+    { n: tingkatKelas, label: 'Tingkat Kelas', c: 'border-pink-100 bg-pink-50 text-pink-700' }
   ];
 
   return (
     <div className="space-y-5">
       {/* Profil */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex items-center gap-4">
-        <div className="w-14 h-14 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xl overflow-hidden">
+      <div className="app-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-brand-600 to-brand-500 text-xl font-extrabold text-white ring-4 ring-brand-50">
           {foto ? <img src={foto} alt="Foto" className="w-full h-full object-cover" /> : (username || 'O').charAt(0).toUpperCase()}
         </div>
-        <div className="flex-1">
-          <h3 className="font-semibold text-slate-800">{s.nama || schoolName}</h3>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-extrabold leading-tight text-slate-900">{s.nama || schoolName}</h3>
           {s.npsn && <p className="text-xs text-slate-400">NPSN: {s.npsn}</p>}
           <p className="text-sm mt-1"><strong>{userNama}</strong> — {jabat}</p>
           {s.alamat && <p className="text-xs text-slate-400 mt-0.5">{s.alamat}{s.kecamatan ? ' — Kec. ' + s.kecamatan : ''}</p>}
@@ -171,8 +170,8 @@ export default function Beranda() {
             kartu profil ikut berganti. */}
         {isKepsekOps && (
           <button onClick={() => setEditProfil(true)}
-            className="px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">
-            Edit Profil
+            className="btn-secondary btn-sm shrink-0">
+            <i className="bx bx-edit leading-none"></i> Edit Profil
           </button>
         )}
       </div>
@@ -182,23 +181,23 @@ export default function Beranda() {
       {/* Stat */}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
         {stats.map((st, i) => (
-          <div key={i} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
-            <div className={'text-white text-xs inline-block px-2 py-0.5 rounded-full mb-2 ' + st.c}>{st.label}</div>
-            <div className="text-2xl font-bold text-slate-800">{st.n}</div>
+          <div key={i} className="app-card p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-md">
+            <div className={'mb-2 inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold ' + st.c}>{st.label}</div>
+            <div className="text-[28px] font-extrabold leading-none text-slate-900">{st.n}</div>
           </div>
         ))}
       </div>
 
       {/* Distribusi */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 overflow-hidden">
+      <div className="app-card overflow-hidden p-5">
         <div className="font-semibold text-slate-800 mb-4"><i className="bx bxs-bar-chart-alt-2 text-blue-600"></i> Distribusi Siswa per Kelas</div>
-        <div className="flex items-end gap-3 h-36">
+        <div className="flex h-40 items-end gap-2 sm:gap-3">
           {kelasStats.map((k, i) => {
             const h = k.count > 0 ? Math.max(20, k.count / maxC * 120) : 4;
             return (
               <div key={k.kelas} className="flex-1 flex flex-col items-center gap-1">
                 <div className="text-xs text-slate-500">{k.count}</div>
-                <div className="w-full rounded-t" style={{ height: h + 'px', background: k.count > 0 ? CLASS_COLORS[i % CLASS_COLORS.length] : '#e2e8f0' }}></div>
+                <div className="w-full max-w-10 rounded-t-xl transition-all duration-300" style={{ height: h + 'px', background: k.count > 0 ? 'linear-gradient(180deg,#3b82f6,#2563eb)' : '#e2e8f0' }}></div>
                 <div className="text-xs text-slate-500">Kelas {k.kelas}</div>
               </div>
             );
@@ -208,14 +207,14 @@ export default function Beranda() {
 
       {/* Monitoring */}
       {isKepsekOps && (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
+        <div className="app-card p-5">
           <div className="flex items-center justify-between mb-3">
             <div className="font-semibold text-slate-800"><i className="bx bxs-line-chart text-blue-600"></i> Monitoring Progress Guru</div>
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> PH</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500"></span> PTS</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500"></span> PAS</span>
-              <button onClick={refreshMonitoring} className="px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-50"><i className="bx bx-refresh"></i></button>
+              <button onClick={refreshMonitoring} aria-label="Muat ulang monitoring" title="Muat ulang" className="icon-btn h-8 w-8"><i className="bx bx-refresh leading-none"></i></button>
             </div>
           </div>
           <Monitoring data={monitoring} />

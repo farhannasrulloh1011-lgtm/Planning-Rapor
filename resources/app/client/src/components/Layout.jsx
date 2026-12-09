@@ -28,35 +28,78 @@ export default function Layout({ children }) {
 
   const go = (p) => { navigate(p); setSidebarOpen(false); };
 
-  const Item = ({ p, label, icon, badge, show = true }) => show ? (
-    <div
-      onClick={ENABLED.has(p) ? () => go(p) : undefined}
-      className={'flex items-center gap-2 px-3 py-2 rounded-lg select-none ' +
-        (page === p ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100') +
-        (ENABLED.has(p) ? ' cursor-pointer' : ' opacity-40 cursor-not-allowed')}
-      title={ENABLED.has(p) ? undefined : 'Belum dikonversi ke React'}
-    >
-      <span className="w-5 text-center"><i className={icon}></i></span>
-      <span className="flex-1">{label}</span>
-      {badge != null && <span className="text-xs bg-slate-200 text-slate-600 rounded-full px-2">{badge}</span>}
+  const Item = ({ p, label, icon, badge, show = true }) => {
+    if (!show) return null;
+    const active = page === p;
+    const enabled = ENABLED.has(p);
+    return (
+      <button
+        type="button"
+        disabled={!enabled}
+        onClick={enabled ? () => go(p) : undefined}
+        aria-current={active ? 'page' : undefined}
+        title={enabled ? undefined : 'Belum dikonversi ke React'}
+        className={
+          'group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ' +
+          (active
+            ? 'bg-brand-50 font-semibold text-brand-700 shadow-[inset_3px_0_0_0_var(--color-brand-600)]'
+            : enabled
+              ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'cursor-not-allowed text-slate-400 opacity-55')
+        }
+      >
+        <span className={'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base leading-none transition ' +
+          (active ? 'bg-brand-600 text-white' : 'bg-transparent text-slate-500 group-hover:text-brand-600')}>
+          <i className={icon}></i>
+        </span>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {badge != null && (
+          <span className={'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold leading-tight ' +
+            (active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500')}>
+            {badge}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const SectionLabel = ({ children }) => (
+    <div className="px-3 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-[0.09em] text-slate-400">
+      {children}
     </div>
-  ) : null;
+  );
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
-      {/* Sidebar */}
-      <aside className={'w-64 bg-white border-r border-slate-200 flex flex-col fixed inset-y-0 left-0 z-20 transition-transform ' +
-        (sidebarOpen ? 'translate-x-0' : '-translate-x-full') + ' md:translate-x-0 md:static'}>
-        <div className="flex items-center gap-3 px-4 py-4 border-b border-slate-200">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold">PR</div>
-          <div>
-            <h1 className="font-bold leading-tight">Planning <span className="text-blue-600">Rapor</span></h1>
-            <div className="text-xs text-slate-500">{schoolName}</div>
+    <div className="flex min-h-screen bg-slate-50 font-sans text-slate-800">
+      {/* Sidebar: drawer di tablet/HP, menempel tetap di desktop. */}
+      <aside className={
+        'fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[86vw] flex-col border-r border-slate-200 bg-white shadow-pop transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:shadow-none ' +
+        (sidebarOpen ? 'translate-x-0' : '-translate-x-full')
+      }>
+        <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-600 to-brand-500 font-extrabold tracking-tight text-white shadow-md shadow-brand-600/25">
+            PR
           </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-[15px] font-extrabold leading-tight text-slate-900">
+              Planning <span className="text-brand-600">Rapor</span>
+            </h1>
+            <div className="truncate text-xs text-slate-500" title={schoolName || ''}>
+              {schoolName || 'Tahun Ajaran 26/27'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Tutup menu"
+            className="icon-btn ml-auto shrink-0 lg:hidden">
+            <i className="bx bx-x text-xl leading-none"></i>
+          </button>
         </div>
-        <nav className="flex-1 overflow-y-auto p-2 space-y-1 text-sm">
+
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Navigasi utama">
           <Item p="beranda" label="Beranda" icon="bx bxs-dashboard" />
-          {isKepsekOps && <div className="px-3 pt-3 pb-1 text-xs uppercase text-slate-400">Data Master</div>}
+          {isKepsekOps && <SectionLabel>Data Master</SectionLabel>}
           <Item p="siswa" label="Data Siswa" icon="bx bxs-group" badge={siswaCount} show={isKepsekOps} />
           <Item p="peta_mapel" label="Peta Mapel" icon="bx bx-map" />
           <Item p="guru" label="Data Guru" icon="bx bxs-chalkboard" badge={guruCount} show={isKepsekOps} />
@@ -64,49 +107,95 @@ export default function Layout({ children }) {
           <Item p="rekap" label="Data Rekap" icon="bx bxs-server" show={isKepsekOps} />
           <Item p="monitoring" label="Monitoring" icon="bx bxs-line-chart" show={isKepsekOps} />
           <Item p="sertifikat" label="Sertifikat" icon="bx bxs-certification" show={isKepsekOps} />
-          {isKepsekOps && <div className="px-3 pt-3 pb-1 text-xs uppercase text-slate-400">Administrasi</div>}
+          {isKepsekOps && <SectionLabel>Administrasi</SectionLabel>}
           <Item p="deadlines" label="Tenggat Waktu" icon="bx bxs-calendar-exclamation" show={isKepsekOps} />
           <Item p="activity" label="Aktivitas User" icon="bx bxs-time" show={isKepsekOps} />
           <Item p="pengguna" label="Manajemen Pengguna" icon="bx bxs-user-detail" show={isOps} />
           <Item p="update_app" label="Update App" icon="bx bxs-download" show={isOps} />
-          {isGuru && <div className="px-3 pt-3 pb-1 text-xs uppercase text-slate-400">Guru</div>}
+          {isGuru && <SectionLabel>Guru</SectionLabel>}
           <Item p="guru_mapel" label="Input Mapel" icon="bx bxs-book-open" show={isGuru} />
           <Item p="guru_nilai" label="Input Nilai" icon="bx bxs-edit" show={isGuru} />
           <Item p="mapel" label="Skema Penilaian" icon="bx bxs-bulb" badge={mapelCount} show={isGuru} />
           <Item p="apresiasi" label="Apresiasi" icon="bx bxs-gift" show={isGuru} />
-          <div className="my-1 border-t border-slate-200" />
-          <div onClick={() => window.location.reload()} className="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer text-slate-600 hover:bg-slate-100">
-            <span className="w-5 text-center"><i className="bx bx-refresh"></i></span><span>Refresh</span>
-          </div>
+
+          <div className="my-3 border-t border-slate-100" />
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base leading-none text-slate-500 group-hover:text-brand-600">
+              <i className="bx bx-refresh"></i>
+            </span>
+            <span className="flex-1">Refresh</span>
+          </button>
         </nav>
-        <div className="flex items-center gap-3 px-4 py-3 border-t border-slate-200">
-          <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold">
-            {(username || 'O').charAt(0).toUpperCase()}
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-medium">{displayName || username}</div>
-            <div className="text-xs text-slate-400">{roleLabel(role)}</div>
+
+        {/* Identitas pengguna: satu tempat yang jelas, bukan diulang di header. */}
+        <div className="p-3">
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-500 font-bold text-white shadow-sm shadow-brand-600/25">
+              {(username || 'O').charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-slate-800">{displayName || username}</div>
+              <div className="truncate text-xs text-slate-500">{roleLabel(role)}</div>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* Konten */}
-      <div className="flex-1 flex flex-col min-w-0 md:ml-0">
-        <header className="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-4 sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setSidebarOpen(o => !o)} className="md:hidden text-xl">&#9776;</button>
-            <h2 className="font-semibold">{TITLES[page] || page}</h2>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-xs px-2 py-1 rounded bg-slate-100 text-slate-500">{displayName || username}</span>
-            <span className="text-xs px-2 py-1 rounded bg-blue-100 text-blue-700">{role === 'kepsek' ? 'Kepsek' : role === 'guru' ? 'Guru' : 'Operator'}</span>
-            <button onClick={() => doLogout()} className="px-3 py-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600">Keluar</button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(o => !o)}
+                aria-label={sidebarOpen ? 'Tutup menu' : 'Buka menu'}
+                aria-expanded={sidebarOpen}
+                className="icon-btn shrink-0 lg:hidden">
+                <i className={sidebarOpen ? 'bx bx-x text-xl leading-none' : 'bx bx-menu text-xl leading-none'}></i>
+              </button>
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-bold leading-tight text-slate-900 sm:text-lg">
+                  {TITLES[page] || page}
+                </h2>
+                <p className="hidden truncate text-xs text-slate-500 sm:block">
+                  {schoolName || roleLabel(role)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden items-center gap-1.5 rounded-full border border-brand-100 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 md:inline-flex">
+                <i className="bx bx-shield-quarter leading-none"></i>
+                {role === 'kepsek' ? 'Kepala Sekolah' : role === 'guru' ? 'Guru' : 'Operator'}
+              </span>
+              <button
+                type="button"
+                onClick={() => doLogout()}
+                className="btn-danger-soft btn-sm"
+                title="Keluar dari aplikasi">
+                <i className="bx bx-log-out leading-none"></i>
+                <span className="hidden sm:inline">Keluar</span>
+              </button>
+            </div>
           </div>
         </header>
-        <main className="flex-1 p-4 md:p-6 overflow-auto">{children}</main>
+
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
       </div>
 
-      {sidebarOpen && <div onClick={() => setSidebarOpen(false)} className="fixed inset-0 bg-black/30 z-10 md:hidden" />}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[2px] lg:hidden"
+          aria-hidden="true"
+        />
+      )}
     </div>
   );
 }

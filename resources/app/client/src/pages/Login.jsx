@@ -2,9 +2,6 @@ import React, { useState } from 'react';
 import { login } from '../auth.js';
 import { roleById, roleLabel } from '../helpers.js';
 
-const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
-const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
-
 /**
  * Cek apakah akun cocok dengan peran yang dipilih di landing page.
  * Mengembalikan pesan galat, atau null kalau cocok.
@@ -59,34 +56,33 @@ export default function Login({ roleId = 'operator', onBack, onGoRegister }) {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-sky-50 p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
-          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-lg shadow-blue-200">PR</div>
+          <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-500 text-white flex items-center justify-center font-extrabold text-lg shadow-lg shadow-brand-600/25">PR</div>
           <h1 className="text-xl font-bold text-slate-800">Masuk sebagai <span className="text-blue-600">{role.label}</span></h1>
           <p className="text-sm text-slate-500">{role.desc}</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
+        <div className="bg-white rounded-[24px] shadow-xl shadow-slate-900/5 border border-slate-200/80 overflow-hidden">
           <div className="p-5">
             {msg && (
-              <div className={'mb-4 px-3 py-2 rounded-lg text-sm ' +
-                (msg.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700')}>
+              <div className={'mb-4 ' +
+                (msg.type === 'error' ? 'alert-error' : 'alert-success')} role="alert">
                 {msg.text}
               </div>
             )}
 
             <form onSubmit={doLogin} className="space-y-4">
               <div>
-                <label className={labelCls}>Username</label>
-                <input className={inputCls} value={username} onChange={e => setUsername(e.target.value)}
+                <label className="field-label">Username</label>
+                <input className="field" value={username} onChange={e => setUsername(e.target.value)}
                   placeholder="Masukkan username" required autoComplete="username" />
               </div>
               <div>
-                <label className={labelCls}>Password</label>
-                <input type="password" className={inputCls} value={password}
+                <label className="field-label">Password</label>
+                <input type="password" className="field" value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Masukkan password" required autoComplete="current-password" />
               </div>
-              <button type="submit" disabled={busy}
-                className="w-full py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-60">
+              <button type="submit" disabled={busy} className="btn-primary w-full">
                 {busy ? 'Memproses...' : 'Masuk'}
               </button>
             </form>
@@ -96,8 +92,7 @@ export default function Login({ roleId = 'operator', onBack, onGoRegister }) {
               <span className="flex-1 h-px bg-slate-200"></span>
             </div>
 
-            <button onClick={onGoRegister}
-              className="w-full py-2.5 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50">
+            <button onClick={onGoRegister} className="btn-secondary w-full">
               Daftar Sekolah Baru
             </button>
           </div>
