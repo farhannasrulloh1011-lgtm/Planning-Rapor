@@ -13,7 +13,8 @@
     "test:usersync": "node test_usersync.mjs",
     "test:guru": "node test_guru.mjs",
     "test:mapel": "node test_mapel.mjs",
-    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs && node test_mapel.mjs"
+    "test:erapor": "node test_erapor.mjs",
+    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs && node test_mapel.mjs && node test_erapor.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
