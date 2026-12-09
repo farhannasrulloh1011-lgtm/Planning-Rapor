@@ -104,20 +104,6 @@
     mask-image: radial-gradient(circle, black 0%, transparent 68%);
   }
 
-  .cursor-spotlight {
-    background: radial-gradient(circle, rgb(101 87 255 / 0.20) 0%, rgb(62 82 245 / 0.10) 38%, transparent 68%);
-    filter: blur(2px);
-    mix-blend-mode: screen;
-    will-change: transform, opacity;
-  }
-
-  .cursor-ring {
-    border: 1px solid rgb(255 255 255 / 0.16);
-    background: radial-gradient(circle, rgb(255 255 255 / 0.07), transparent 65%);
-    mix-blend-mode: screen;
-    will-change: transform, opacity;
-  }
-
   .glass-dark {
     @apply border border-white/10 bg-[#0a0a10]/60 shadow-pop backdrop-blur-2xl;
   }
