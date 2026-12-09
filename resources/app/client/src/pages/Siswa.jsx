@@ -3,6 +3,8 @@ import { useApp } from '../App.jsx';
 import { KELAS_LIST, ASSESS_TYPES, genId } from '../helpers.js';
 import { downloadXlsx, readRows, downloadTemplateSiswa, parseSiswaRows, dafoTitleRows } from '../xlsx.js';
 import Modal from '../components/Modal.jsx';
+import FloatingKelas from '../components/FloatingKelas.jsx';
+import { urutKelas } from '../lib/rombel.js';
 
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200';
 const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
@@ -37,6 +39,10 @@ export default function Siswa() {
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
 
   const filtered = siswa.filter(s => (!kf || s.kelas === kf) && (!kw || (s.nama || '').toLowerCase().includes(kw.toLowerCase())));
+
+  // Semua kelas yang benar-benar ada di data (termasuk nama manual seperti '1A').
+  const kelasAda = useMemo(() => urutKelas(siswa.map(s => s.kelas)), [siswa]);
+  const kelasOpsi = kelasAda.length ? kelasAda : KELAS_LIST;
 
   const grouped = useMemo(() => {
     const g = {};
@@ -178,7 +184,7 @@ export default function Siswa() {
           <div><label className={labelCls}><i className="bx bx-search"></i> Cari</label><input className={inputCls + ' min-w-[200px]'} placeholder="Cari nama siswa..." value={kw} onChange={e => setKw(e.target.value)} /></div>
           <div><label className={labelCls}>Kelas</label>
             <select className={inputCls + ' w-auto'} value={kf} onChange={e => setKf(e.target.value)}>
-              <option value="">Semua Kelas</option>{KELAS_LIST.map(k => <option key={k} value={k}>Kelas {k}</option>)}
+              <option value="">Semua Kelas</option>{kelasOpsi.map(k => <option key={k} value={k}>Kelas {k}</option>)}
             </select></div>
         </div>
 
@@ -188,7 +194,7 @@ export default function Siswa() {
           <div className="text-center py-8 text-slate-400"><div className="text-2xl mb-2">&#128269;</div><div>Tidak ada siswa sesuai filter.</div></div>
         ) : (
           <div className="space-y-3">
-            {KELAS_LIST.filter(k => grouped[k]).map(k => {
+            {urutKelas(Object.keys(grouped)).map(k => {
               const list = grouped[k];
               const col = collapsed.has(k);
               return (
@@ -233,8 +239,8 @@ export default function Siswa() {
           <div className="text-center py-8 text-slate-400"><i className="bx bxs-group"></i> Belum ada data siswa untuk direview.</div>
         ) : (
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))' }}>
-            {KELAS_LIST.filter(k => review.g[k]).map(k => {
-              const list = review.g[k]; const g = review.guruPerKelas[k]; const ci = parseInt(k) - 1;
+            {urutKelas(Object.keys(review.g)).map((k, urutanKelas) => {
+              const list = review.g[k]; const g = review.guruPerKelas[k]; const ci = urutanKelas;
               return (
                 <div key={k} className="rounded-xl p-3 text-white" style={{ background: `linear-gradient(135deg,${CLASS_COLORS2[ci % CLASS_COLORS2.length]},${CLASS_COLORS2[(ci + 1) % CLASS_COLORS2.length]})` }}>
                   <div className="font-bold text-sm"><i className="bx bxs-school"></i> Kelas {k}</div>
@@ -262,7 +268,7 @@ export default function Siswa() {
           <div><label className={labelCls}>NIS</label><input className={inputCls} value={form.nis} onChange={e => setForm({ ...form, nis: e.target.value })} /></div>
           <div><label className={labelCls}>NISN</label><input className={inputCls} value={form.nisn} onChange={e => setForm({ ...form, nisn: e.target.value })} /></div>
           <div><label className={labelCls}>Kelas</label>
-            <select className={inputCls} value={form.kelas} onChange={e => setForm({ ...form, kelas: e.target.value })}>{KELAS_LIST.map(k => <option key={k} value={k}>Kelas {k}</option>)}</select></div>
+            <select className={inputCls} value={form.kelas} onChange={e => setForm({ ...form, kelas: e.target.value })}>{KELAS_LIST.map(k => <option key={k} value={k}>Kelas {k}</option>)}{form.kelas && !KELAS_LIST.includes(form.kelas) && <option value={form.kelas}>{form.kelas}</option>}</select></div>
           <div><label className={labelCls}>JK</label>
             <select className={inputCls} value={form.jk} onChange={e => setForm({ ...form, jk: e.target.value })}><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
           <div><label className={labelCls}>Tempat Lahir</label><input className={inputCls} value={form.tempatLahir} onChange={e => setForm({ ...form, tempatLahir: e.target.value })} /></div>
@@ -274,6 +280,8 @@ export default function Siswa() {
           <div><label className={labelCls}>Ibu</label><input className={inputCls} value={form.ibu} onChange={e => setForm({ ...form, ibu: e.target.value })} /></div>
         </div>
       </Modal>
+
+      <FloatingKelas siswa={siswa} active={kf} onPick={setKf} />
 
       {toast && <div className={'fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow text-sm text-white ' + (toast.type === 'error' ? 'bg-red-500' : 'bg-green-600')}>{toast.msg}</div>}
     </div>
