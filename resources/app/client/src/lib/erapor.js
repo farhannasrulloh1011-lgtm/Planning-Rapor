@@ -27,9 +27,10 @@ export const ERAPOR_SPEC = {
   nilai: ['nilai', 'nilai rapor', 'nilai akhir', 'nilai akhir rapor', 'nilai rapor akhir']
 };
 
-/** Apakah header ini kolom TP (mis. "TP 1", "TP-2", "Tujuan Pembelajaran 3")? */
+/** Apakah header ini kolom TP (mis. "TP 1", "TP-2", "Tujuan Pembelajaran 3",
+ *  atau header yang memuat kata "TP" sebagai kata utuh)? */
 function isTpHeader(h) {
-  return /^(tp|tujuan pembelajaran)(\s|[-_.]|\d|$)/.test(h);
+  return /^(tp|tujuan pembelajaran)(\s|[-_.]|\d|$)/.test(h) || /\btp\b/.test(h);
 }
 
 /**

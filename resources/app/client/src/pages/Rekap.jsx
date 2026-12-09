@@ -227,6 +227,7 @@ export default function Rekap() {
             Cara pakai: di e-Rapor buka <strong>Input Nilai Rapor → Import Nilai Rapor</strong>, pilih kelas &amp; mapel,
             klik <strong>Download Format Nilai Kelas ini</strong>, lalu unggah file itu di sini. PLAR akan mengisi kolom
             nilai dari nilai akhir (bobot PH/PTS/PAS) Anda; kolom TP dibiarkan untuk diisi T/R di e-Rapor.
+            Isian PLAR berupa angka biasa (bukan formula) sesuai syarat e-Rapor.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <div><label className="block text-xs font-medium text-slate-500 mb-1">Kelas</label>
