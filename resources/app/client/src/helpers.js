@@ -40,6 +40,22 @@ export function defaultData(schoolName = 'SD NEGERI', operatorNama = '') {
   };
 }
 
+/**
+ * Bagian data yang berubah untuk disimpan (dipakai App.save).
+ * Halaman mengikuti pola `{ ...data, bagian: nilaiBaru }` sehingga bagian
+ * yang tidak disentuh tetap memakai referensi objek yang sama.
+ *
+ * @returns null bila tidak ada perubahan; objek berisi bagian yang berubah;
+ *          atau `next` utuh bila perbandingan referensi tidak aman
+ *          (belum ada prev, bukan objek, atau objek yang sama / mutasi).
+ */
+export function changedSections(prev, next) {
+  if (!prev || !next || typeof next !== 'object' || next === prev) return next;
+  const changed = {};
+  Object.keys(next).forEach((k) => { if (prev[k] !== next[k]) changed[k] = next[k]; });
+  return Object.keys(changed).length ? changed : null;
+}
+
 export const roleLabel = (role) =>
   role === 'kepsek' ? 'Kepala Sekolah' : role === 'guru' ? 'Guru' : 'Operator';
 

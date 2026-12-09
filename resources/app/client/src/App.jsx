@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { apiGet, apiPost } from './api.js';
 import { fetchMe } from './auth.js';
-import { defaultData } from './helpers.js';
+import { defaultData, changedSections } from './helpers.js';
 import Layout from './components/Layout.jsx';
 import Beranda from './pages/Beranda.jsx';
 import Activity from './pages/Activity.jsx';
@@ -91,6 +91,7 @@ export default function App() {
   const [data, setData] = useState(null);
   const [page, setPage] = useState('beranda');
   const [gToast, setGToast] = useState(null);
+  const [saveError, setSaveError] = useState(null);
 
   // Tampilan saat BELUM masuk: landing (pilih peran) -> login | register.
   const [authView, setAuthView] = useState(initialAuthView);
@@ -144,18 +145,37 @@ export default function App() {
   // Simpan perubahan. Optimistic: state dulu, server menyusul.
   // Gagal -> state di-rollback ke kondisi sebelumnya + toast error global,
   // dan return false supaya pemanggil TAK menampilkan toast sukses.
+  //
+  // Kirim hanya bagian yang BERUBAH: halaman mengikuti pola
+  // `{ ...data, bagian: nilaiBaru }`, jadi bagian lain tetap memakai
+  // referensi objek yang sama. Tanpa ini, setiap edit kecil menulis ulang
+  // seluruh data sekolah (semua siswa, mapel, nilai) ke Supabase dan
+  // terasa lambat. Bila payload identik dengan state sebelumnya, tidak
+  // ada request sama sekali. Bila objeknya sama persis (mutasi di tempat),
+  // kirim penuh demi keamanan.
   const save = useCallback(async (next) => {
-    const payload = next || dataRef.current;
     const prev = dataRef.current;
-    setData(payload);
-    dataRef.current = payload;
+    const full = next || prev;
+    setData(full);
+    dataRef.current = full;
+    setSaveError(null);
+
+    let payload = full;
+    if (prev && full && typeof full === 'object' && full !== prev) {
+      const changed = changedSections(prev, full);
+      if (changed === null) return true; // tidak ada bagian yang berubah
+      payload = changed;
+    }
+
     try {
       await apiPost('/api/save', payload);
       return true;
     } catch (e) {
+      const msg = e && e.message ? e.message : String(e);
       setData(prev);
       dataRef.current = prev;
-      notify('Gagal menyimpan: ' + (e && e.message ? e.message : e), 'error');
+      setSaveError(msg);
+      notify('Gagal menyimpan: ' + msg, 'error');
       return false;
     }
   }, [notify]);
@@ -192,7 +212,7 @@ export default function App() {
   const role = user?.role || 'operator';
   const PageComponent = REACT_PAGES[page] || REACT_PAGES.beranda;
   const ctx = {
-    user, school, data, setData, save, role, notify,
+    user, school, data, setData, save, role, notify, saveError,
     username: user?.username || '',
     displayName: user?.display_name || user?.username || '',
     guruAccess: user?.guru_access || {},

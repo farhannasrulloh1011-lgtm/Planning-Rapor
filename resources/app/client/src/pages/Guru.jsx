@@ -8,7 +8,7 @@ const labelCls = 'block text-xs font-medium text-slate-500 mb-1';
 const EMPTY = { id: '', nama: '', nip: '', kelas: '', kelasMode: 'dapodik', jumlahSiswa: '', jenis: 'wali_kelas', mapelId: '' };
 
 export default function Guru() {
-  const { data, setData, save } = useApp();
+  const { data, setData, save, saveError } = useApp();
   const guru = data?.guru || [];
   const mapel = data?.mapel || [];
   const siswa = data?.siswa || [];
@@ -80,7 +80,7 @@ export default function Guru() {
         setSavedName(n);
         setSavedOpen(true);
         if (savedTimer.current) clearTimeout(savedTimer.current);
-        savedTimer.current = setTimeout(() => setSavedOpen(false), 1500);
+        savedTimer.current = setTimeout(() => setSavedOpen(false), 2500);
       }
     } finally {
       setSaving(false);
@@ -140,6 +140,11 @@ export default function Guru() {
           <button onClick={simpan} disabled={saving} className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan'}</button>
         </>}>
         <div className="grid grid-cols-2 gap-3">
+          {saveError && (
+            <div className="col-span-2 alert-error" role="alert">
+              <strong>Gagal menyimpan:</strong> {saveError}
+            </div>
+          )}
           <div><label className={labelCls}>Nama *</label><input className={inputCls} value={form.nama} onChange={e => setForm({ ...form, nama: e.target.value })} /></div>
           <div><label className={labelCls}>NIP/NUPTK</label><input className={inputCls} value={form.nip} onChange={e => setForm({ ...form, nip: e.target.value })} /></div>
           <div><label className={labelCls}>Jenis Guru</label>

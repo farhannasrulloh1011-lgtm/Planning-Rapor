@@ -1,10 +1,11 @@
 // Test findGuruForUser (helpers.js): pencocokan akun login ke baris guru,
 // termasuk akun ber-username slug hasil sinkron terbaru.
 // Jalankan: node test_guru.mjs
-import { findGuruForUser } from './src/helpers.js';
+import { findGuruForUser, changedSections } from './src/helpers.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) { pass++; } else { fail++; console.log('FAIL:', name); } };
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const guruList = [
   { id: 't1', nama: 'Satu', jenis: 'guru_mapel' },
@@ -37,6 +38,22 @@ ok('slug tanpa tautan -> null',
   findGuruForUser(guruList, { id: 'u7', username: 'farhan', guru_access: {} }) === null);
 ok('user null -> null', findGuruForUser(guruList, null) === null);
 ok('daftar guru kosong -> null', findGuruForUser([], { username: 'guru_t1' }) === null);
+
+// --- changedSections: hanya bagian yang berubah yang dikirim ke server ---
+const siswaA = [{ id: 's1' }];
+const guruA = [{ id: 't1' }];
+const prev = { siswa: siswaA, guru: guruA, mapel: [{ id: 'm1' }], sekolah: { nama: 'X' } };
+ok('tanpa prev -> kirim penuh', changedSections(null, prev) === prev);
+ok('referensi sama -> kirim penuh (mutasi tak terdeteksi)',
+  changedSections(prev, prev) === prev);
+const next1 = { ...prev, guru: [{ id: 't1', nama: 'Baru' }] };
+ok('satu bagian berubah -> hanya guru',
+  eq(changedSections(prev, next1), { guru: next1.guru }));
+const next2 = { ...prev };
+ok('tidak ada yang berubah -> null', changedSections(prev, next2) === null);
+const next3 = { ...prev, mapel: [], tambahan: { a: 1 } };
+ok('bagian dihapus & kunci baru ikut terkirim',
+  eq(Object.keys(changedSections(prev, next3)).sort(), ['mapel', 'tambahan']));
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);
