@@ -42,10 +42,10 @@ ok('deskripsi tanpa nilai jujur',
   /belum memiliki nilai/.test(deskripsiOtomatis(data.siswa[0], data.mapel[0], 0)));
 
 // --- mapel per kelas (dari Peta Mapel) ---
-ok('mapel kelas 1 = mapel berpemilik',
-  eq(mapelUntukKelas(data, '1', ['1']).map(m => m.id).sort(), ['m3', 'm4']));
-ok('kelas 6: hanya mapel spesialis semua kelas (guru mapel tanpa kelas khusus)',
-  eq(mapelUntukKelas(data, '6', ['6']).map(m => m.id), ['m4']));
+ok('mapel kelas 1 = mapel berpemilik + mapel tanpa guru',
+  eq(mapelUntukKelas(data, '1', ['1']).map(m => m.id).sort(), ['m3', 'm4', 'm9']));
+ok('kelas 6: spesialis semua kelas + mapel tanpa guru',
+  eq(mapelUntukKelas(data, '6', ['6']).map(m => m.id), ['m4', 'm9']));
 ok('tanpa guru pengampu sama sekali -> fallback semua mapel',
   mapelUntukKelas({ guru: [], mapel: data.mapel }, '6', ['6']).length === 3);
 

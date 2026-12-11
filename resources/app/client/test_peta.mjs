@@ -34,11 +34,20 @@ const data = {
 const peta = buildPetaMapel(data, ['1', '2', '3']);
 const ids = (c) => c.mapels.map(m => m.id);
 
-ok('kelas 1: mapel wali + spesialis semua kelas', eq(ids(peta[0]), ['m2', 'm8']));
-ok('kelas 2: mapel spesialis kelas 2 + semua kelas', eq(ids(peta[1]), ['m1', 'm8']));
-ok('kelas 3: hanya spesialis semua kelas', eq(ids(peta[2]), ['m8']));
-ok('mapel tanpa guru tidak muncul di mana pun',
-  peta.every(c => c.mapels.every(m => m.id !== 'm9')));
+ok('kelas 1: mapel wali + spesialis semua kelas + tanpa guru', eq(ids(peta[0]), ['m2', 'm8', 'm9']));
+ok('kelas 2: mapel spesialis kelas 2 + semua kelas + tanpa guru', eq(ids(peta[1]), ['m1', 'm8', 'm9']));
+ok('kelas 3: spesialis semua kelas + tanpa guru', eq(ids(peta[2]), ['m8', 'm9']));
+ok('mapel tanpa guru tetap tampil di semua kelas (tidak hilang diam-diam)',
+  peta.every(c => c.mapels.some(m => m.id === 'm9')));
+ok('mapel wali murni hanya di kelas wali', ids(peta[0]).includes('m2') && !ids(peta[1]).includes('m2'));
+ok('wali yang mengampu mapel tampil di semua kelas',
+  (() => {
+    const p = buildPetaMapel({
+      guru: [{ id: 'w1', nama: 'W', jenis: 'wali_kelas', kelas: '1', mapelIds: ['m5'] }],
+      mapel: [{ id: 'm5', nama: 'IPA', guruId: 'w1' }]
+    }, ['1', '2']);
+    return p.every(c => c.mapels.some(m => m.id === 'm5'));
+  })());
 ok('waliNama kelas 1 terisi', peta[0].waliNama === 'Wali Satu');
 ok('waliNama kelas 2 kosong', peta[1].waliNama === '');
 ok('fase kelas 3 = B', peta[2].fase === 'B');

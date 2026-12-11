@@ -46,11 +46,11 @@ export function buildPetaMapel(data, kelasList = []) {
   const mapelList = (data && data.mapel) || [];
   const guruById = new Map(guruList.map(g => [String(g.id), g]));
 
-  // Guru pengampu satu mapel: pemilik entry (subjects.guruId), else guru
-  // yang data gurunya menunjuk mapel ini (teachers.mapelId).
+  // Guru pengampu satu mapel: pemilik entry (subjects.guruId), lalu guru yang
+  // penugasannya memuat mapel ini (mapelIds), lalu teachers.mapelId (lama).
   const ownerOf = (m) => {
     if (m.guruId && guruById.has(String(m.guruId))) return guruById.get(String(m.guruId));
-    return guruList.find(x => x.jenis === 'guru_mapel' && String(x.mapelId || '') === String(m.id))
+    return guruList.find(x => Array.isArray(x.mapelIds) && x.mapelIds.map(String).includes(String(m.id)))
       || guruList.find(x => x.mapelId && String(x.mapelId) === String(m.id))
       || null;
   };
@@ -63,7 +63,12 @@ export function buildPetaMapel(data, kelasList = []) {
     const mapels = mapelList
       .filter((m) => {
         const owner = ownerByMapel.get(String(m.id));
-        if (!owner) return false;
+        // Belum ada guru pengampu: tetap tampil di semua kelas agar mapel
+        // hasil input tidak hilang diam-diam dari peta.
+        if (!owner) return true;
+        // Mapel yang tercatat di penugasan guru (mapelIds) dianggap berlaku
+        // semua kelas: kontrak data.guru lama tidak membedakan kelas per mapel.
+        if (Array.isArray(owner.mapelIds) && owner.mapelIds.map(String).includes(String(m.id))) return true;
         const oc = kelasOfGuru(owner);
         // Guru mapel tanpa kelas khusus mengajar semua kelas.
         if (owner.jenis === 'guru_mapel' && oc.length === 0) return true;
