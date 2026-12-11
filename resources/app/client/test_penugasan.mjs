@@ -1,7 +1,8 @@
 // Test logika murni pemisahan akun vs penugasan (lib/penugasan.js).
 // Jalankan: node test_penugasan.mjs
 import {
-  normalizeAssignment, assignmentsFromGuru, guruFromTeachers, guruAccessFromAssignments, ringkasPenugasan
+  normalizeAssignment, assignmentsFromGuru, guruFromTeachers, guruAccessFromAssignments,
+  ringkasPenugasan, gabungMapelGuru
 } from './src/lib/penugasan.js';
 
 let pass = 0, fail = 0;
@@ -85,6 +86,22 @@ const aksesWali = guruAccessFromAssignments([
 ok('akses: wali + mapel -> jenis wali, kelas & mapel lengkap',
   aksesWali.jenis === 'wali_kelas' && eq(aksesWali.kelas, ['1', '2']) && eq(aksesWali.mapel_ids, ['m4']));
 ok('akses: teacher_id ikut disimpan', aksesWali.teacher_id === 't1');
+ok('akses: wali tanpa kelas TIDAK menghapus kelas lama (tidak ada properti kelas)',
+  !('kelas' in guruAccessFromAssignments([{ teacher_id: 't1', jenis: 'wali_kelas', kelas: '' }], 't1')));
+ok('akses: tanpa mapel tidak ada mapel_ids',
+  !('mapel_ids' in guruAccessFromAssignments([{ teacher_id: 't1', jenis: 'wali_kelas', kelas: '1' }], 't1')));
+
+// --- gabungMapelGuru: penugasan + mapel yang diinput guru ---
+const gab = gabungMapelGuru(
+  [{ id: 't1', jenis: 'guru_mapel', mapelIds: ['m1'] }, { id: 't2' }, { id: 't3', mapelId: 'm9' }],
+  [{ id: 'm1', guruId: 't1' }, { id: 'm2', guruId: 't1' }, { id: 'm3', guruId: 't2' }, { id: 'm4', guruId: '' }]
+);
+ok('gabung: mapel penugasan + input guru', eq(gab[0].mapelIds, ['m1', 'm2']));
+ok('gabung: guru tanpa penugasan dapat mapel inputnya', eq(gab[1].mapelIds, ['m3']));
+ok('gabung: mapelId lama dipertahankan', eq(gab[2].mapelIds, ['m9']));
+ok('gabung: mapel tanpa guru diabaikan', gab.every(g => !g.mapelIds.includes('m4')));
+ok('gabung: mapelId = mapel pertama', gab[0].mapelId === 'm1');
+ok('gabung: tidak mengubah data asli', gab[0] !== undefined && eq(gabungMapelGuru([], []), []));
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);

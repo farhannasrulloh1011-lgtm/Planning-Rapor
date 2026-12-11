@@ -132,10 +132,38 @@ export function guruAccessFromAssignments(assignments, teacherId) {
   if (!asg.length) return null;
   const wali = asg.filter(a => a.jenis === 'wali_kelas');
   const mapel = asg.filter(a => a.jenis === 'guru_mapel');
-  return {
+  const out = {
     teacher_id: String(teacherId),
-    jenis: wali.length ? 'wali_kelas' : 'guru_mapel',
-    kelas: [...new Set(wali.map(a => a.kelas).filter(Boolean))],
-    mapel_ids: [...new Set(mapel.map(a => a.mapel_id).filter(Boolean))]
+    jenis: wali.length ? 'wali_kelas' : 'guru_mapel'
   };
+  // Hanya isi yang benar-benar ada. Field kosong sengaja TIDAK ditulis
+  // (bukan []), supaya penggabungan dengan guru_access tersimpan tidak
+  // menghapus kelas/mapel lama hanya karena penugasannya belum lengkap.
+  const kelas = [...new Set(wali.map(a => a.kelas).filter(Boolean))];
+  if (kelas.length) out.kelas = kelas;
+  const mapelIds = [...new Set(mapel.map(a => a.mapel_id).filter(Boolean))];
+  if (mapelIds.length) out.mapel_ids = mapelIds;
+  return out;
+}
+
+/**
+ * Gabungkan mapel milik guru dari dua sumber:
+ *  - penugasan (mapelIds/mapelId pada data.guru), dan
+ *  - subjects.guru_id (mapel yang diinput guru sendiri lewat Input Mapel).
+ * Dipakai saat memuat data agar Input Mapel langsung terlihat di dashboard
+ * admin/wali (Data Guru, monitoring) tanpa perlu mengubah tabel penugasan.
+ * Mengembalikan daftar guru BARU; mapelId tetap mapel pertama (kontrak lama).
+ */
+export function gabungMapelGuru(guruList, mapelList) {
+  const byGuru = {};
+  (mapelList || []).forEach((m) => {
+    if (!m || !m.guruId) return;
+    const k = String(m.guruId);
+    (byGuru[k] = byGuru[k] || []).push(String(m.id));
+  });
+  return (guruList || []).map((g) => {
+    const asal = Array.isArray(g.mapelIds) ? g.mapelIds : (g.mapelId ? [g.mapelId] : []);
+    const ids = [...new Set([...asal, ...(byGuru[String(g.id)] || [])])];
+    return { ...g, mapelIds: ids, mapelId: ids[0] || '' };
+  });
 }

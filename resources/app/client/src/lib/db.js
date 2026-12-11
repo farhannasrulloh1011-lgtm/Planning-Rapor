@@ -21,7 +21,7 @@
 import { supabase } from './supabase.js';
 import { genId, defaultData, findGuruForUser } from '../helpers.js';
 import { planGuruSync } from './usersync.js';
-import { guruFromTeachers, assignmentsFromGuru, guruAccessFromAssignments } from './penugasan.js';
+import { guruFromTeachers, assignmentsFromGuru, guruAccessFromAssignments, gabungMapelGuru } from './penugasan.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
 const CHUNK = 500; // batas baris per request Supabase/PostgREST
@@ -202,6 +202,10 @@ export async function sbGetSchoolData(user) {
     semester: appData.semester || rawSekolah.semester || 'Ganjil'
   };
   if (appData.ambilKelas) d.ambilKelas = appData.ambilKelas;
+
+  // Mapel yang diinput guru sendiri (subjects.guru_id) digabung ke guru yang
+  // sama, supaya langsung terbaca dashboard admin/wali dan Peta Mapel.
+  d.guru = gabungMapelGuru(d.guru, d.mapel);
 
   return filterGuruAccess(d, user);
 }
@@ -783,9 +787,9 @@ async function monitoringBase(schoolId) {
   const kelasBy = {};
   (kelasR.data || []).forEach(r => { (kelasBy[r.teacher_id] = kelasBy[r.teacher_id] || []).push(r.kelas); });
 
-  const gurus = guru.map(g => ({
-    ...g, kelas: (kelasBy[g.id] || []).join(','), jenis: g.jenis || 'wali_kelas'
-  }));
+  // Sumber penugasan yang sama dengan halaman Data Guru (bila SQL-nya ada).
+  const penugasanR = await rowsOptional('penugasan', '*', schoolId);
+  const gurus = gabungMapelGuru(guruFromTeachers(guru, penugasanR, kelasBy), mapel);
 
   const rata = (type, siswaId, mapelId) => {
     const g = gradeR.find(x => x.siswa_id === siswaId && x.mapel_id === mapelId && x.jenis === type);
@@ -799,7 +803,11 @@ async function monitoringBase(schoolId) {
 /** Cakupan guru mapel vs wali kelas (dipakai progress & sanitization). */
 function scopeOf(g, siswa, mapel) {
   if (g.jenis === 'guru_mapel') {
-    return { myMapel: mapel.filter(m => m.id === g.mapel_id), mySiswa: siswa };
+    const ids = Array.isArray(g.mapelIds) ? g.mapelIds : [];
+    return {
+      myMapel: mapel.filter(m => ids.includes(m.id) || m.id === g.mapel_id || m.guru_id === g.id),
+      mySiswa: siswa
+    };
   }
   const EXCLUDE = ['m1', 'm8'];
   const myMapel = mapel.filter(m => EXCLUDE.indexOf(m.id) < 0);

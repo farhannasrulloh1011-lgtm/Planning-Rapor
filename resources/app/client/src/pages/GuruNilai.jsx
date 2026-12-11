@@ -171,6 +171,15 @@ export default function GuruNilai() {
         <div><label className={labelCls}>Jenis</label><select className={inputCls} value={jf} onChange={e => setJenisFilter(e.target.value)}><option value="harian">Harian</option><option value="pts">PTS</option><option value="pas">PAS</option></select></div>
       </div>
 
+      {!isGuruMapel && !guruKelasArr.length && (
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-700">
+          <strong>Daftar peserta didik belum bisa tampil.</strong> Akun Anda belum punya penugasan kelas sebagai wali kelas.
+          {currentGuru
+            ? ' Minta Operator menetapkan kelas Anda di menu Data Guru.'
+            : ' Akun ini juga belum tertaut ke Data Guru — minta Operator menautkannya lewat tombol Akun di Data Guru.'}
+        </div>
+      )}
+
       {/* Simulasi bobot */}
       {simAktif && (
         <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 mb-3">
