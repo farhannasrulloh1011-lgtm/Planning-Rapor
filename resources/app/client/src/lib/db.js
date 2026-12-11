@@ -304,6 +304,7 @@ async function saveGuru(schoolId, arr) {
 
   await upsert('teachers', withIds.map(g => ({
     id: g.id, school_id: schoolId,
+    user_id: g.userId || null,
     nama: g.nama || '', nip: g.nip || '',
     wali_kelas: !!g.waliKelas,
     jenis: g.jenis || 'wali_kelas',

@@ -108,6 +108,7 @@ export function guruFromTeachers(teachers, assignments, kelasByTeacher) {
 
     return {
       id: t.id, nama: t.nama, nip: t.nip,
+      userId: t.user_id || '',
       kelas: kelasArr.join(','),
       waliKelas: jenis === 'wali_kelas',
       jenis, mapelId: mapelIds.length ? mapelIds[0] : (legacyMapel[0] || ''),

@@ -54,6 +54,8 @@ ok('bangun: wali memakai penugasan (bukan legacy)', hasil[0].kelas === '5' && ha
 ok('bangun: mapel memakai penugasan', hasil[1].jenis === 'guru_mapel' && hasil[1].mapelId === 'm9');
 ok('bangun: guru tanpa penugasan jatuh ke legacy', hasil[2].kelas === '2' && hasil[2].jenis === 'wali_kelas');
 ok('bangun: nama & nip tetap', hasil[0].nama === 'Satu' && hasil[1].nip === '2');
+ok('bangun: tautan akun (user_id) ikut diekspos',
+  guruFromTeachers([{ id: 't1', nama: 'A', user_id: 'u1' }], null, {})[0].userId === 'u1');
 
 const kosong = guruFromTeachers(teachers, null, legacyKelas);
 ok('bangun: tanpa penugasan = perilaku lama', kosong[0].kelas === '1' && kosong[1].mapelId === 'm4');
