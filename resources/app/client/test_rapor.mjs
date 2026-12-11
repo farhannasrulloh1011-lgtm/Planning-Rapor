@@ -2,7 +2,8 @@
 // Jalankan: node test_rapor.mjs
 import {
   deskripsiOtomatis, mapelUntukKelas, barisRapor,
-  normalisasiKehadiran, kehadiranSiswa, catatanWaliSiswa, simpanKelengkapan, rataRapor
+  normalisasiKehadiran, kehadiranSiswa, catatanWaliSiswa, simpanKelengkapan, rataRapor,
+  simpanDeskripsiMapel, deskripsiMapelTersimpan, kunciDeskripsi
 } from './src/lib/rapor.js';
 
 let pass = 0, fail = 0;
@@ -72,6 +73,18 @@ ok('simpan kelengkapan: catatan tertrim', catatanWaliSiswa(next, 's1') === 'Bagu
 ok('data asli tidak berubah',
   eq(kehadiranSiswa(data, 's1'), { sakit: 0, izin: 0, alpa: 0 }) && catatanWaliSiswa(data, 's1') === '');
 ok('siswa lain tidak tersentuh', eq(kehadiranSiswa(next, 's2'), { sakit: 0, izin: 0, alpa: 0 }));
+
+// --- deskripsi manual per mapel ---
+ok('kunci deskripsi', kunciDeskripsi('s1', 'm4') === 's1_m4');
+const withDesc = simpanDeskripsiMapel(data, 's1', 'm4', '  Deskripsi manual  ');
+ok('deskripsi tersimpan tertrim', deskripsiMapelTersimpan(withDesc, 's1', 'm4') === 'Deskripsi manual');
+const rowMtk = barisRapor(withDesc, data.siswa[0], '1', ['1']).find(r => r.mapel.id === 'm4');
+ok('deskripsi manual menang di baris rapor', rowMtk.deskripsi === 'Deskripsi manual');
+ok('draf otomatis tetap tersedia', /telah mencapai ketuntasan/.test(rowMtk.deskripsiOtomatis));
+ok('deskripsi siswa lain tidak tersentuh', deskripsiMapelTersimpan(withDesc, 's2', 'm4') === '');
+const cleared = simpanDeskripsiMapel(withDesc, 's1', 'm4', '   ');
+ok('deskripsi kosong menghapus simpanan', deskripsiMapelTersimpan(cleared, 's1', 'm4') === '');
+ok('data asli tidak berubah', deskripsiMapelTersimpan(data, 's1', 'm4') === '');
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);

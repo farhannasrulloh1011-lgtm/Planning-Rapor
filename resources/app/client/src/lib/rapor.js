@@ -30,21 +30,49 @@ export function barisRapor(data, siswa, kelas, kelasList = []) {
   return mapels.map((m) => {
     const kkm = m.kkm ?? 70;
     const na = siswa ? getNilaiAkhir(data, siswa.id, m.id) : 0;
+    const tersimpan = siswa ? deskripsiMapelTersimpan(data, siswa.id, m.id) : '';
     return {
       mapel: m,
       nilaiAkhir: na,
       predikat: na > 0 ? getGrade(data, na, kkm) : '-',
       status: na > 0 ? (na >= kkm ? 'Tuntas' : 'Belum Tuntas') : 'Belum ada nilai',
-      deskripsi: deskripsiOtomatis(siswa, m, na)
+      deskripsi: tersimpan || deskripsiOtomatis(siswa, m, na),
+      deskripsiTersimpan: tersimpan,
+      deskripsiOtomatis: deskripsiOtomatis(siswa, m, na)
     };
   });
 }
 
+/** Kunci penyimpanan deskripsi: satu deskripsi per siswa per mapel. */
+export function kunciDeskripsi(siswaId, mapelId) {
+  return String(siswaId || '') + '_' + String(mapelId || '');
+}
+
+/** Deskripsi manual yang tersimpan ('' bila belum diedit). */
+export function deskripsiMapelTersimpan(data, siswaId, mapelId) {
+  const map = (data && data.sekolah && data.sekolah.deskripsiMapel) || {};
+  return String(map[kunciDeskripsi(siswaId, mapelId)] || '');
+}
+
+/**
+ * Kembalikan objek data BARU dengan deskripsi manual satu siswa+mapel.
+ * Teks kosong menghapus simpanan (kembali ke deskripsi otomatis).
+ * Data asli tidak diubah.
+ */
+export function simpanDeskripsiMapel(data, siswaId, mapelId, teks) {
+  const src = data || {};
+  const sekolah = src.sekolah || {};
+  const map = { ...(sekolah.deskripsiMapel || {}) };
+  const k = kunciDeskripsi(siswaId, mapelId);
+  const isi = String(teks == null ? '' : teks).trim();
+  if (isi) map[k] = isi; else delete map[k];
+  return { ...src, sekolah: { ...sekolah, deskripsiMapel: map } };
+}
+
 /**
  * Deskripsi capaian otomatis per mapel dari nilai akhir vs KKM.
- * Ini draf narasi untuk wali kelas — bukan penetapan resmi; keputusan
- * akhir tetap wali kelas (di PLAR belum ada editor deskripsi per TP
- * seperti e-Rapor, karena PLAR belum menyimpan data TP per siswa).
+ * Ini draf narasi untuk wali kelas — bukan penetapan resmi; wali kelas bisa
+ * mengeditnya lewat halaman Rapor (simpanDeskripsiMapel).
  */
 export function deskripsiOtomatis(siswa, mapel, nilaiAkhir) {
   const nama = namaDepan(siswa && siswa.nama);

@@ -267,7 +267,7 @@ export async function sbSaveData(payload, user) {
     // Guru hanya boleh ubah nilai, mapel, dan profil (paritas Express)
     if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
     if (payload.mapel) await saveMapel(schoolId, payload.mapel);
-    if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1, petaMapel: 1, kehadiran: 1, catatanWali: 1 });
+    if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1, petaMapel: 1, kehadiran: 1, catatanWali: 1, deskripsiMapel: 1 });
   } else {
     if (payload.siswa) await saveSiswa(schoolId, payload.siswa);
     if (payload.guru) await saveGuru(schoolId, payload.guru);

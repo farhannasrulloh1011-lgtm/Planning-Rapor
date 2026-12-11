@@ -3,8 +3,9 @@ import { useApp } from '../App.jsx';
 import { KELAS_LIST, findGuruForUser } from '../helpers.js';
 import {
   SEMESTER_LIST, barisRapor, kehadiranSiswa, catatanWaliSiswa,
-  simpanKelengkapan, rataRapor
+  simpanKelengkapan, rataRapor, simpanDeskripsiMapel
 } from '../lib/rapor.js';
+import Modal from '../components/Modal.jsx';
 
 /**
  * RAPOR SISWA — adaptasi fitur e-Rapor ke PLAR.
@@ -44,6 +45,10 @@ export default function Rapor() {
   const [catatan, setCatatan] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
+  // Edit deskripsi per mapel (padanan e-Rapor "Lihat dan Edit Deskripsi").
+  const [editDesk, setEditDesk] = useState(null);
+  const [deskText, setDeskText] = useState('');
+  const [deskBusy, setDeskBusy] = useState(false);
 
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
 
@@ -83,6 +88,19 @@ export default function Rapor() {
     setData(next);
     if (await save(next)) showToast('Kelengkapan rapor disimpan');
     setBusy(false);
+  };
+
+  const openEditDesk = (row) => { setEditDesk(row); setDeskText(row.deskripsiTersimpan || ''); };
+  const simpanDesk = async () => {
+    if (!editDesk || !selected || deskBusy) return;
+    setDeskBusy(true);
+    const next = simpanDeskripsiMapel(data, selected.id, editDesk.mapel.id, deskText);
+    setData(next);
+    if (await save(next)) {
+      setEditDesk(null);
+      showToast(deskText.trim() ? 'Deskripsi disimpan' : 'Deskripsi kembali otomatis');
+    }
+    setDeskBusy(false);
   };
 
   if (!siswa.length) {
@@ -217,7 +235,17 @@ export default function Rapor() {
                     <td className="border border-slate-300 px-2 py-1.5 text-center">{r.mapel.kkm ?? 70}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-center">{r.predikat}</td>
                     <td className="border border-slate-300 px-2 py-1.5 text-center">{r.status}</td>
-                    <td className="border border-slate-300 px-2 py-1.5 text-xs leading-relaxed text-slate-700">{r.deskripsi}</td>
+                    <td className="border border-slate-300 px-2 py-1.5 text-xs leading-relaxed text-slate-700">
+                      <div className="flex items-start gap-1">
+                        <span className="flex-1">{r.deskripsi}</span>
+                        {canEdit && (
+                          <button type="button" onClick={() => openEditDesk(r)} title="Edit deskripsi"
+                            className="print:hidden shrink-0 text-slate-400 transition hover:text-blue-600">
+                            <i className="bx bx-edit-alt text-sm leading-none"></i>
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-bold">
@@ -279,6 +307,30 @@ export default function Rapor() {
           </div>
         </div>
       )}
+
+      <Modal open={!!editDesk} title={'Edit Deskripsi' + (editDesk ? ' · ' + editDesk.mapel.nama : '')}
+        onClose={() => { if (!deskBusy) setEditDesk(null); }}
+        footer={<>
+          <button onClick={() => setDeskText('')} disabled={deskBusy} className="btn-secondary btn-sm">
+            Kosongkan (otomatis)
+          </button>
+          <button onClick={simpanDesk} disabled={deskBusy} className="btn-primary btn-sm">
+            {deskBusy ? 'Menyimpan...' : 'Simpan'}
+          </button>
+        </>}>
+        {editDesk && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              <strong className="text-slate-600">Draf otomatis:</strong> {editDesk.deskripsiOtomatis}
+            </div>
+            <div>
+              <label className="field-label">Deskripsi capaian (kosongkan untuk memakai draf otomatis)</label>
+              <textarea className="field" rows={5} value={deskText} onChange={e => setDeskText(e.target.value)}
+                placeholder={editDesk.deskripsiOtomatis} />
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {toast && <div className={'fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow text-sm text-white print:hidden ' + (toast.type === 'error' ? 'bg-red-500' : 'bg-green-600')}>{toast.msg}</div>}
     </div>
