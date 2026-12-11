@@ -659,6 +659,60 @@ CREATE TRIGGER trg_penugasan_updated_at BEFORE UPDATE ON public.penugasan
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.penugasan TO anon, authenticated;
 
 
+-- ----------------------------------------------------------------------------
+-- 9. KEPEMILIKAN MAPEL (satu mapel hanya milik satu guru)
+--    Peta Mapel ada karena wali kelas / guru mapel menginput mapelnya.
+--    Guru hanya boleh menulis mapel yang guru_id-nya dia sendiri; staf
+--    (operator/kepsek) tetap mengelola semua. Menggantikan kebijakan
+--    subjects_all yang membolehkan SEMUA anggota sekolah menulis bebas
+--    (sehingga guru lain bisa saling menimpa mapel di kelas lain).
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.app_current_teacher_id()
+RETURNS TEXT
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT t.id FROM public.teachers t
+       JOIN public.users u ON u.id = t.user_id
+      WHERE u.auth_uid = auth.uid() LIMIT 1),
+    (SELECT u.guru_access->>'teacher_id' FROM public.users u
+      WHERE u.auth_uid = auth.uid()
+        AND u.guru_access ? 'teacher_id' LIMIT 1),
+    (SELECT substr(u.username, 6) FROM public.users u
+      WHERE u.auth_uid = auth.uid() AND u.username LIKE 'guru\_%' LIMIT 1)
+  );
+$$;
+GRANT EXECUTE ON FUNCTION public.app_current_teacher_id() TO authenticated;
+
+DROP POLICY IF EXISTS subjects_all ON public.subjects;
+
+DROP POLICY IF EXISTS subjects_select ON public.subjects;
+CREATE POLICY subjects_select ON public.subjects FOR SELECT
+  USING (school_id = public.app_current_school_id());
+
+DROP POLICY IF EXISTS subjects_staff ON public.subjects;
+CREATE POLICY subjects_staff ON public.subjects FOR ALL
+  USING (school_id = public.app_current_school_id() AND public.app_is_staff())
+  WITH CHECK (school_id = public.app_current_school_id() AND public.app_is_staff());
+
+DROP POLICY IF EXISTS subjects_guru_insert ON public.subjects;
+CREATE POLICY subjects_guru_insert ON public.subjects FOR INSERT
+  WITH CHECK (school_id = public.app_current_school_id()
+              AND guru_id = public.app_current_teacher_id());
+
+DROP POLICY IF EXISTS subjects_guru_update ON public.subjects;
+CREATE POLICY subjects_guru_update ON public.subjects FOR UPDATE
+  USING (school_id = public.app_current_school_id()
+         AND guru_id = public.app_current_teacher_id())
+  WITH CHECK (school_id = public.app_current_school_id()
+              AND guru_id = public.app_current_teacher_id());
+
+DROP POLICY IF EXISTS subjects_guru_delete ON public.subjects;
+CREATE POLICY subjects_guru_delete ON public.subjects FOR DELETE
+  USING (school_id = public.app_current_school_id()
+         AND guru_id = public.app_current_teacher_id());
+
+
 -- SELESAI. Cek cepat di SQL Editor:
 --   SELECT count(*) FROM pg_policies WHERE schemaname = 'public';  -- harus >= 20
 --   SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace;

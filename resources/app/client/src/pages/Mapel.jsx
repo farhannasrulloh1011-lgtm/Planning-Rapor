@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../App.jsx';
-import { genId, findGuruForUser, removeMapelCascade } from '../helpers.js';
+import { genId, removeMapelCascade } from '../helpers.js';
+import { bolehUbahMapel, guruIdDariUser } from '../lib/mapel.js';
 import { downloadTemplateMapel, readRows, parseMapelRows } from '../xlsx.js';
 import Modal from '../components/Modal.jsx';
 
@@ -31,6 +32,11 @@ export default function Mapel() {
   const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 2500); };
   const total = (parseInt(ph) || 0) + (parseInt(pts) || 0) + (parseInt(pas) || 0);
 
+  // Kepemilikan mapel: guru hanya boleh mengubah/menghapus mapelnya sendiri.
+  const isStaff = role !== 'guru';
+  const myGuruId = guruIdDariUser(user);
+  const canManage = (m) => bolehUbahMapel(m, myGuruId, isStaff);
+
   // Import Excel/CSV mapel (padanan confirmImportMapel vanilla)
   const onImportFile = async (e) => {
     const f = e.target.files && e.target.files[0];
@@ -40,20 +46,27 @@ export default function Mapel() {
       const rows = await readRows(f);
       const parsed = parseMapelRows(rows);
       if (!parsed.length) { showToast('Tidak ada data mapel valid', 'error'); return; }
-      const guruId = role === 'guru' ? (findGuruForUser(guru, user)?.id || (username || '').replace('guru_', '')) : null;
+      let skipped = 0;
       let newMapel = [...mapel];
       parsed.forEach(({ nama, kkm, kelompok }) => {
         const exists = newMapel.find(m => (m.nama || '').toLowerCase() === nama.toLowerCase());
         if (exists) {
-          newMapel = newMapel.map(m => m.id === exists.id ? { ...m, kkm, kelompok, ...(guruId ? { guruId } : {}) } : m);
+          // Mapel milik guru lain tidak boleh ditimpa.
+          if (!canManage(exists)) { skipped++; return; }
+          newMapel = newMapel.map(m => m.id === exists.id ? { ...m, kkm, kelompok } : m);
         } else {
+          if (role === 'guru' && !myGuruId) { skipped++; return; }
           const item = { id: genId(), nama, kkm, kelompok };
-          if (guruId) item.guruId = guruId;
+          if (myGuruId) item.guruId = myGuruId;
           newMapel.push(item);
         }
       });
       const next = { ...data, mapel: newMapel };
-      setData(next); if (await save(next)) showToast(parsed.length + ' mapel diimport');
+      setData(next);
+      if (await save(next)) {
+        showToast(parsed.length - skipped + ' mapel diimport' +
+          (skipped ? ' (' + skipped + ' dilewati: milik guru lain)' : ''));
+      }
     } catch (err) { showToast('Gagal import', 'error'); }
   };
   const getGuru = (id) => guru.find(g => g.id === id);
@@ -143,10 +156,16 @@ export default function Mapel() {
                       <td className="py-2 text-center"><span className={'px-2 py-0.5 rounded-full text-xs ' + (klp === 'A' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700')} title={KELOMPOK_LABEL[klp] || klp}>{klp}</span></td>
                       <td className="py-2">{g ? g.nama : '-'}</td>
                       <td className="py-2">
-                        <button onClick={() => { setDeleteTarget(m); setDeleteText(''); }}
-                          className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600" title="Hapus mapel">
-                          Hapus
-                        </button>
+                        {canManage(m) ? (
+                          <button onClick={() => { setDeleteTarget(m); setDeleteText(''); }}
+                            className="px-2 py-1 text-xs rounded-lg bg-red-500 text-white hover:bg-red-600" title="Hapus mapel">
+                            Hapus
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400" title="Milik guru lain — hanya pemiliknya yang boleh mengubah/menghapus">
+                            <i className="bx bx-lock-alt"></i>
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );

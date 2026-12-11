@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { genId, getRataAkhir, findGuruForUser } from '../helpers.js';
+import { bolehUbahMapel } from '../lib/mapel.js';
 import { downloadTemplateMapel, readRows, parseMapelRows } from '../xlsx.js';
 import Modal from '../components/Modal.jsx';
 
@@ -36,14 +37,23 @@ export default function GuruMapel() {
       const rows = await readRows(f);
       const parsed = parseMapelRows(rows);
       if (!parsed.length) { showToast('Tidak ada data mapel valid', 'error'); return; }
+      let skipped = 0;
       let newMapel = [...mapel];
       parsed.forEach(({ nama, kkm, kelompok }) => {
         const exists = newMapel.find(m => (m.nama || '').toLowerCase() === nama.toLowerCase());
-        if (exists) newMapel = newMapel.map(m => m.id === exists.id ? { ...m, kkm, kelompok } : m);
-        else newMapel.push({ id: genId(), nama, kkm, kelompok, guruId });
+        if (exists) {
+          // Jangan menimpa mapel milik guru lain.
+          if (!bolehUbahMapel(exists, guruId, false)) { skipped++; return; }
+          newMapel = newMapel.map(m => m.id === exists.id ? { ...m, kkm, kelompok } : m);
+        } else {
+          if (!guruId) { skipped++; return; }
+          newMapel.push({ id: genId(), nama, kkm, kelompok, guruId });
+        }
       });
       const next = { ...data, mapel: newMapel };
-      setData(next); if (await save(next)) showToast(parsed.length + ' mapel diimport');
+      setData(next);
+      if (await save(next)) showToast((parsed.length - skipped) + ' mapel diimport' +
+        (skipped ? ' (' + skipped + ' dilewati: milik guru lain)' : ''));
     } catch (err) { showToast('Gagal import', 'error'); }
   };
 

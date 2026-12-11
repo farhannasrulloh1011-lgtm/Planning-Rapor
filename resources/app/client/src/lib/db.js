@@ -22,6 +22,7 @@ import { supabase } from './supabase.js';
 import { genId, defaultData, findGuruForUser } from '../helpers.js';
 import { planGuruSync } from './usersync.js';
 import { guruFromTeachers, assignmentsFromGuru, guruAccessFromAssignments, gabungMapelGuru } from './penugasan.js';
+import { rencanaSimpanMapel, guruIdDariUser } from './mapel.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
 const CHUNK = 500; // batas baris per request Supabase/PostgREST
@@ -270,12 +271,12 @@ export async function sbSaveData(payload, user) {
   if (user.role === 'guru') {
     // Guru hanya boleh ubah nilai, mapel, dan profil (paritas Express)
     if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
-    if (payload.mapel) await saveMapel(schoolId, payload.mapel);
+    if (payload.mapel) await saveMapel(schoolId, payload.mapel, user);
     if (payload.sekolah) await saveSekolahPartial(schoolId, payload.sekolah, { operatorNama: 1, operatorFoto: 1, bobotNilai: 1, gradeThreshold: 1, petaMapel: 1, kehadiran: 1, catatanWali: 1, deskripsiMapel: 1 });
   } else {
     if (payload.siswa) await saveSiswa(schoolId, payload.siswa);
     if (payload.guru) await saveGuru(schoolId, payload.guru);
-    if (payload.mapel) await saveMapel(schoolId, payload.mapel);
+    if (payload.mapel) await saveMapel(schoolId, payload.mapel, user);
     if (payload.nilai) await saveNilai(schoolId, payload.nilai, user.id);
     if (payload.ekstrakurikuler) await saveEkskul(schoolId, payload.ekstrakurikuler);
     if (payload.sekolah || payload.tahun || payload.semester || payload.ambilKelas) {
@@ -346,13 +347,22 @@ async function saveGuru(schoolId, arr) {
   }
 }
 
-async function saveMapel(schoolId, arr) {
-  const existing = await rows('subjects', 'id', schoolId);
-  const incoming = arr.map(m => m.id).filter(Boolean);
-  await del('subjects', existing.filter(m => !incoming.includes(m.id)).map(m => m.id));
+async function saveMapel(schoolId, arr, user) {
+  const isStaff = !user || user.role !== 'guru';
+  const guruId = isStaff ? '' : guruIdDariUser(user);
+  const existing = await rows('subjects', 'id, guru_id', schoolId);
+  const withIds = (arr || []).map(m => ({ ...m, id: m.id || genId() }));
 
-  await upsert('subjects', arr.map(m => ({
-    id: m.id || genId(), school_id: schoolId,
+  // Aturan kepemilikan: guru hanya menulis/menghapus mapelnya sendiri;
+  // mapel guru lain tidak pernah ditimpa. Staf tetap mengelola semua.
+  const { upsert: akanDitulis, hapus } = rencanaSimpanMapel({
+    existing: existing.map(m => ({ id: m.id, guruId: m.guru_id || '' })),
+    incoming: withIds, guruId, isStaff
+  });
+
+  await del('subjects', hapus);
+  await upsert('subjects', akanDitulis.map(m => ({
+    id: m.id, school_id: schoolId,
     nama: m.nama || '', kkm: parseInt(m.kkm, 10) || 70,
     kelompok: m.kelompok || 'A', guru_id: m.guruId || ''
   })));
