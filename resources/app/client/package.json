@@ -19,7 +19,8 @@
     "test:rombel": "node test_rombel.mjs",
     "test:penugasan": "node test_penugasan.mjs",
     "test:mapel-owner": "node test_mapel_owner.mjs",
-    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs && node test_mapel.mjs && node test_erapor.mjs && node tools/dapodik-sync/test.mjs && node test_rapor.mjs && node test_rombel.mjs && node test_penugasan.mjs && node test_mapel_owner.mjs"
+    "test:reset": "node test_reset.mjs",
+    "test": "node test_dapodik.mjs && node test_readiness.mjs && node test_peta.mjs && node test_usersync.mjs && node test_guru.mjs && node test_mapel.mjs && node test_erapor.mjs && node tools/dapodik-sync/test.mjs && node test_rapor.mjs && node test_rombel.mjs && node test_penugasan.mjs && node test_mapel_owner.mjs && node test_reset.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

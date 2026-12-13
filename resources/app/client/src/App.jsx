@@ -18,6 +18,7 @@ import GuruNilai from './pages/GuruNilai.jsx';
 import Rekap from './pages/Rekap.jsx';
 import Rapor from './pages/Rapor.jsx';
 import UpdateApp from './pages/UpdateApp.jsx';
+import ResetApp from './pages/ResetApp.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Landing from './pages/Landing.jsx';
@@ -44,6 +45,7 @@ const REACT_PAGES = {
   guru_nilai: GuruNilai,
   rekap: Rekap,
   cetak_rapor: Rapor,
+  reset_plar: ResetApp,
   update_app: UpdateApp
 };
 

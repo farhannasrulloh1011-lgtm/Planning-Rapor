@@ -31,7 +31,7 @@ async function me() {
 
 /** true kalau path ini punya padanan Supabase. */
 function isDataPath(path) {
-  return /^\/api\/(me|data|save|deadlines|activity|users|sync-guru-accounts|guru-login-list|save-profile|generate-guru-link|monitoring\/)/.test(path);
+  return /^\/api\/(me|data|save|deadlines|activity|users|sync-guru-accounts|reset-school|guru-login-list|save-profile|generate-guru-link|monitoring\/)/.test(path);
 }
 
 const PUBLIC = ['/api/guru-login-list'];
@@ -72,6 +72,11 @@ async function sbDispatch(method, path, body) {
     case 'POST /api/sync-guru-accounts': {
       const u = (await me()).user;
       return db.sbSyncGuruAccounts(u.school_id, u.id, u.role);
+    }
+
+    case 'POST /api/reset-school': {
+      const u = (await me()).user;
+      return db.sbResetSchool(u.school_id, u.id, u.role, body || {});
     }
 
     case 'POST /api/generate-guru-link':

@@ -23,6 +23,7 @@ import { genId, defaultData, findGuruForUser } from '../helpers.js';
 import { planGuruSync } from './usersync.js';
 import { guruFromTeachers, assignmentsFromGuru, guruAccessFromAssignments, gabungMapelGuru } from './penugasan.js';
 import { rencanaSimpanMapel, guruIdDariUser } from './mapel.js';
+import { patchResetSekolah } from './reset.js';
 
 const ASSESS = ['harian', 'pts', 'pas'];
 const CHUNK = 500; // batas baris per request Supabase/PostgREST
@@ -648,6 +649,68 @@ export async function sbHardDeleteUser(schoolId, id, actorId) {
   const { error } = await supabase.from('users').delete().eq('id', id).eq('school_id', schoolId);
   if (error) fail(error, 'users');
   await logActivity(schoolId, actorId, 'delete_user_permanent', { id, username: target.username });
+  return { ok: true };
+}
+
+/**
+ * Reset data sekolah ke kondisi awal tanpa instal ulang (khusus Operator).
+ *
+ * Menghapus data akademik: nilai (entri/backup/grade), rombel guru,
+ * penugasan, guru, mapel, siswa, ekstrakurikuler, dan tenggat. Akun login
+ * TIDAK dihapus supaya operator tetap bisa masuk (auth.users hanya bisa
+ * dihapus lewat hak istimewa server); opsi deactivateUsers menonaktifkan
+ * akun lain. app_data dirapikan lewat patchResetSekolah(). Aktivitas reset
+ * dicatat di activity_log.
+ */
+export async function sbResetSchool(schoolId, actorId, actorRole, opsi = {}) {
+  const { includeProfile = false, deactivateUsers = false } = opsi || {};
+  if (actorRole !== 'operator') throw new Error('Hanya Operator yang boleh mereset data sekolah');
+
+  const hapus = async (table) => {
+    const { error } = await supabase.from(table).delete().eq('school_id', schoolId);
+    if (error) fail(error, 'reset ' + table);
+  };
+
+  // 1. nilai: entri dulu, baru grade
+  await hapus('grade_entries_backup');
+  await hapus('grade_entries');
+  await hapus('grades');
+
+  // 2. rombel guru (tabel turunan tanpa school_id) + penugasan
+  const guruIds = (await rows('teachers', 'id', schoolId)).map(t => t.id);
+  if (guruIds.length) {
+    const { error } = await supabase.from('teacher_kelas').delete().in('teacher_id', guruIds);
+    if (error) fail(error, 'reset teacher_kelas');
+  }
+  await hapus('penugasan');
+
+  // 3. data master
+  for (const t of ['teachers', 'subjects', 'students', 'extracurriculars', 'deadlines']) {
+    await hapus(t);
+  }
+
+  // 4. schools: profil/pengaturan + kunci link guru
+  const { data: sch, error: sErr } = await supabase
+    .from('schools').select('app_data').eq('id', schoolId).maybeSingle();
+  if (sErr) fail(sErr, 'schools');
+  const patch = {
+    ...patchResetSekolah({ appData: sch && sch.app_data, includeProfile }),
+    login_key: null, login_key_created_at: '', login_key_used: false, login_key_expires: null
+  };
+  if (includeProfile) {
+    Object.assign(patch, { address: '', kepala_sekolah: '', npsn: '', kecamatan: '', operator_nama: '', logo_url: '' });
+  }
+  const { error: uErr } = await supabase.from('schools').update(patch).eq('id', schoolId);
+  if (uErr) fail(uErr, 'schools');
+
+  // 5. opsi: nonaktifkan akun lain (akun operator tetap aktif)
+  if (deactivateUsers) {
+    const { error } = await supabase.from('users').update({ is_active: false })
+      .eq('school_id', schoolId).neq('id', actorId);
+    if (error) fail(error, 'users');
+  }
+
+  await logActivity(schoolId, actorId, 'reset_sekolah', { includeProfile, deactivateUsers });
   return { ok: true };
 }
 

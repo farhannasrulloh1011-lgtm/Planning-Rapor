@@ -8,11 +8,11 @@ const TITLES = {
   mapel: 'Skema Penilaian', nilai: 'Manajemen Nilai', rekap: 'Data Rekap', monitoring: 'Monitoring',
   sertifikat: 'Sertifikat', deadlines: 'Tenggat Waktu', activity: 'Aktivitas User',
   pengguna: 'Manajemen Pengguna', guru_mapel: 'Input Mapel', guru_nilai: 'Input Nilai',
-  update_app: 'Update Aplikasi', apresiasi: 'Menu Apresiasi'
+  update_app: 'Update Aplikasi', apresiasi: 'Menu Apresiasi', reset_plar: 'Reset PLAR'
 };
 
 // Halaman yang sudah punya versi React. Yang lain masih vanilla (app lama).
-const ENABLED = new Set(['beranda', 'activity', 'deadlines', 'guru', 'mapel', 'peta_mapel', 'cetak_rapor', 'pengguna', 'guru_mapel', 'siswa', 'monitoring', 'nilai', 'guru_nilai', 'rekap', 'update_app']);
+const ENABLED = new Set(['beranda', 'activity', 'deadlines', 'guru', 'mapel', 'peta_mapel', 'cetak_rapor', 'pengguna', 'guru_mapel', 'siswa', 'monitoring', 'nilai', 'guru_nilai', 'rekap', 'update_app', 'reset_plar']);
 
 export default function Layout({ children }) {
   const { role, page, navigate, username, displayName, schoolName, data } = useApp();
@@ -117,6 +117,7 @@ export default function Layout({ children }) {
           <Item p="activity" label="Aktivitas User" icon="bx bxs-time" show={isKepsekOps} />
           <Item p="pengguna" label="Manajemen Pengguna" icon="bx bxs-user-detail" show={isOps} />
           <Item p="update_app" label="Update App" icon="bx bxs-download" show={isOps} />
+          <Item p="reset_plar" label="Reset PLAR" icon="bx bx-reset" show={isOps} />
           {isGuru && <SectionLabel>Guru</SectionLabel>}
           <Item p="guru_mapel" label="Input Mapel" icon="bx bxs-book-open" show={isGuru} />
           <Item p="guru_nilai" label="Input Nilai" icon="bx bxs-edit" show={isGuru} />
