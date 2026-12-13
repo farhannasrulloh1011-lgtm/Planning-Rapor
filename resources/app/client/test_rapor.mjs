@@ -3,7 +3,8 @@
 import {
   deskripsiOtomatis, mapelUntukKelas, barisRapor,
   normalisasiKehadiran, kehadiranSiswa, catatanWaliSiswa, simpanKelengkapan, rataRapor,
-  simpanDeskripsiMapel, deskripsiMapelTersimpan, kunciDeskripsi
+  simpanDeskripsiMapel, deskripsiMapelTersimpan, kunciDeskripsi,
+  semesterDalamScope, semesterLabel
 } from './src/lib/rapor.js';
 
 let pass = 0, fail = 0;
@@ -85,6 +86,12 @@ ok('deskripsi siswa lain tidak tersentuh', deskripsiMapelTersimpan(withDesc, 's2
 const cleared = simpanDeskripsiMapel(withDesc, 's1', 'm4', '   ');
 ok('deskripsi kosong menghapus simpanan', deskripsiMapelTersimpan(cleared, 's1', 'm4') === '');
 ok('data asli tidak berubah', deskripsiMapelTersimpan(data, 's1', 'm4') === '');
+
+// --- scope semester: sementara hanya Semester 1 (Ganjil) ---
+ok('semester: Ganjil tetap', semesterDalamScope('Ganjil') === 'Ganjil');
+ok('semester: Genap ditahan ke Ganjil', semesterDalamScope('Genap') === 'Ganjil');
+ok('semester: kosong -> Ganjil', semesterDalamScope('') === 'Ganjil' && semesterDalamScope(null) === 'Ganjil');
+ok('semester: label panjang', semesterLabel('Ganjil') === 'Semester 1 (Ganjil)' && semesterLabel('Genap') === 'Semester 1 (Ganjil)');
 
 console.log('PASS:', pass, ' FAIL:', fail);
 process.exit(fail ? 1 : 0);

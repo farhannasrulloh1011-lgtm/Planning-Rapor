@@ -12,6 +12,22 @@ import { getNilaiAkhir, getGrade } from '../helpers.js';
 
 export const SEMESTER_LIST = ['Ganjil', 'Genap'];
 
+// Scope sementara: hanya Semester 1 (Ganjil) sampai arsip nilai per semester
+// dikerjakan. Pilihan Genap ditahan agar tidak menampilkan nilai yang sama
+// seolah-olah sudah terpisah.
+export const SEMESTER_DIDUKUNG = ['Ganjil'];
+
+/** Normalisasi semester ke scope yang didukung ('Ganjil' bila di luar). */
+export function semesterDalamScope(semester) {
+  const s = String(semester || '');
+  return SEMESTER_DIDUKUNG.includes(s) ? s : SEMESTER_DIDUKUNG[0];
+}
+
+/** Label panjang untuk tampilan, mis. 'Semester 1 (Ganjil)'. */
+export function semesterLabel(semester) {
+  return semesterDalamScope(semester) === 'Ganjil' ? 'Semester 1 (Ganjil)' : 'Semester 2 (Genap)';
+}
+
 const namaDepan = (nama) => String(nama || '').trim().split(/\s+/).filter(Boolean)[0] || 'Ananda';
 
 /** Mapel yang tampil di rapor satu kelas: hasil Peta Mapel bila ada

@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../App.jsx';
 import { KELAS_LIST, findGuruForUser } from '../helpers.js';
 import {
-  SEMESTER_LIST, barisRapor, kehadiranSiswa, catatanWaliSiswa,
-  simpanKelengkapan, rataRapor, simpanDeskripsiMapel
+  barisRapor, kehadiranSiswa, catatanWaliSiswa,
+  simpanKelengkapan, rataRapor, simpanDeskripsiMapel,
+  semesterDalamScope, semesterLabel, SEMESTER_DIDUKUNG
 } from '../lib/rapor.js';
 import Modal from '../components/Modal.jsx';
 
@@ -40,7 +41,7 @@ export default function Rapor() {
 
   const [kelasSel, setKelasSel] = useState('');
   const [siswaSel, setSiswaSel] = useState('');
-  const [semesterSel, setSemesterSel] = useState(data?.semester || sekolah.semester || 'Ganjil');
+  const [semesterSel, setSemesterSel] = useState(semesterDalamScope(data?.semester || sekolah.semester));
   const [hadir, setHadir] = useState({ sakit: 0, izin: 0, alpa: 0 });
   const [catatan, setCatatan] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,10 +145,11 @@ export default function Rapor() {
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div>
             <label className="field-label">Semester (label rapor)</label>
-            <select className="field" value={semesterSel} disabled={!isKepsekOps}
-              onChange={e => setSemesterSel(e.target.value)}>
-              {SEMESTER_LIST.map(s => <option key={s} value={s}>{s}</option>)}
+            <select className="field" value={semesterSel} disabled={!isKepsekOps || SEMESTER_DIDUKUNG.length <= 1}
+              onChange={e => setSemesterSel(semesterDalamScope(e.target.value))}>
+              {SEMESTER_DIDUKUNG.map(s => <option key={s} value={s}>{semesterLabel(s)}</option>)}
             </select>
+            <p className="mt-1 text-[11px] leading-tight text-slate-400">Sementara dibatasi Semester 1 (Ganjil); pemisahan nilai Ganjil/Genap menyusul.</p>
           </div>
           <div>
             <label className="field-label">Kelas</label>
@@ -201,7 +203,7 @@ export default function Rapor() {
             Laporan Hasil Belajar Siswa
           </h3>
           <p className="mt-1 text-center text-sm text-slate-600">
-            Semester {semesterSel} · Tahun Pelajaran {data?.tahun || '26/27'}
+            {semesterLabel(semesterSel)} · Tahun Pelajaran {data?.tahun || '26/27'}
           </p>
 
           {/* Identitas */}
